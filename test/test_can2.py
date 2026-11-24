@@ -321,6 +321,12 @@ async def test_can2_sweep(dut):
     fw/can4.s must pass 120 and 114 with the whole set."""
     log = dut._log
     lines = []
+
+    def save():  # the table so far, so that a stopped run keeps its results
+        os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+        with open(os.path.join(ROOT, "build", "can2_sweep.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+
     t_start = time.perf_counter()
     t0 = time.perf_counter()
     case("S4", BT_STD, sp_of(BT_STD), offsets=(0,))

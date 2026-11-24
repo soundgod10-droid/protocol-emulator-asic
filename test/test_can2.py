@@ -369,6 +369,7 @@ async def test_can2_sweep(dut):
             holes.append((bt, f[:120]))
     lines.append(f"S4 bit times {BT_MARGIN} to 240 (2 phases, +/-0.5 %, delay {DELAY}): {'no hole' if not holes else holes}")
     log.info(lines[-1])
+    save()
     sps = []
     for pct in range(50, 90, 5):
         sp = round(pct * BT_STD / 100)

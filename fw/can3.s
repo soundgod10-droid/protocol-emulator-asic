@@ -128,7 +128,7 @@ r2q:    TADD    BT              ; no RAWS edge for BT + SP cycles (1.55 bit time
         LDI     r3, 39          ; field count, step -2: negative at the 20th destuffed bit
         ST      r3, CNT
         WAIT    RAWS, ANY, r3, CT ; the SOF sample (no timeout)
-        JMP     rbb
+        JMP     r2bb
 r2b:    WAIT    RAWS, ANY, r3, TO, CT ; T = the edge
         BEC     r2q
 r2bb:   IOR     r3, PINS

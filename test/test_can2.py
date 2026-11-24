@@ -235,48 +235,37 @@ def sp_of(bt, frac=SP_FRAC):
     return round(frac * bt)
 
 
-class BadStuffNode(fx.CanNode):
-    """A node that sends its first frame without bit stuffing (a run of 6 or more equal bits: a stuff error for the
-    receivers) and gives it up after `tries` attempts without ACK; the other frames are correct."""
+class FaultyNode(fx.CanNode):
+    """A node whose first frame carries a fault that a receiver must detect: fault "crc" (a wrong CRC-15) or "stuff"
+    (sent without stuff bits: a run of 6 or more equal bits, Part A page 22). It sends that frame `tries` times, gives
+    it up after that many attempts without ACK, and then sends the correct frames. The fault flag is kept beside the
+    frame (the frame dicts stay arguments of can_bits)."""
 
     def __init__(self, *a, tries=2, **kw):
         super().__init__(*a, **kw)
-        self.tries, self.bad_sent = tries, 0
-
-    def _begin(self, start, send):
-        super()._begin(start, send)
-        if send and self.bad_sent < self.tries and self.pending and self.pending[0].get("nostuff"):
-            f = dict(self.pending[0])
-            f.pop("nostuff")
-            self.stream = fx.can_bits(**f) + [1] * 13
-            self.bad_sent += 1
-            if self.bad_sent == self.tries:
-                self.pending[0] = dict(f, give_up=True)
-
-    def _bit(self, v):
-        super()._bit(v)
-        if self.state == "idle" and self.pending and self.pending[0].get("give_up") and self.results and \
-                self.results[-1] == "no ack":
-            self.pending.popleft()
-
-
-class BadCrcNode(fx.CanNode):
-    """A node whose first frame has a wrong CRC; it gives the frame up after `tries` attempts without ACK."""
-
-    def __init__(self, *a, tries=2, **kw):
-        super().__init__(*a, **kw)
+        self.flags = deque(f.pop("fault", None) for f in self.pending)
         self.tries, self.sent = tries, 0
 
     def _begin(self, start, send):
         super()._begin(start, send)
-        if send and self.pending and self.pending[0].get("bad_crc"):
+        if send and self.flags[0]:
+            bits = fx.can_bits(**self.pending[0], bad_crc=self.flags[0] == "crc")
+            self.stream = (bits if self.flags[0] == "stuff" else fx.can_stuff(bits)) + [1] * 13
+            self.idx, self.cur = 0, self.stream[0]
             self.sent += 1
 
     def _bit(self, v):
+        n = len(self.pending)
         super()._bit(v)
-        if self.state == "idle" and self.pending and self.pending[0].get("bad_crc") and self.sent >= self.tries and \
-                self.results and self.results[-1] == "no ack":
+        if len(self.pending) < n:  # the base class took an acknowledged frame off the queue
+            self.flags.popleft()
+
+    def _next(self):
+        super()._next()
+        if self.state == "idle" and self.flags and self.flags[0] and self.sent >= self.tries and self.results and \
+                self.results[-1] == "no ack":
             self.pending.popleft()
+            self.flags.popleft()
 
 
 def negative_controls(name, bt, sp, lines, log):

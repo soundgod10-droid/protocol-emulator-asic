@@ -105,12 +105,12 @@ rx1:    TNOW    12
 ridle:  WAIT    RX, FALL, r3, CT ; SOF: hard synchronization, T = edge
         LDI     r0, 0
         JMP     rsy
-rb:     TADD    SP - 20         ; last resynchronization time
-        WAIT    RX, FALL, r3, TO, CT
+rb:     TADD    SP - 24         ; last resynchronization time (as fw/can4.s: the SAMPLE on the timeout
+        WAIT    RX, FALL, r3, TO, CT ; path is issued 17 to 20 cycles after it and needs a lead of 4)
         BEC     rs
-rsy:    TADD    SP - 23         ; synchronized: T = edge - 3 + SP - 20
+rsy:    TADD    SP - 27         ; synchronized: T = edge - 3 + SP - 24
 rs:     XORI    r1, 1           ; the RAWS level of this bit
-        TADD    20              ; T = sample point
+        TADD    24              ; T = sample point
         SAMPLE  RX, r0<<
         TADD    16              ; hand-over: RAW at SP + 16, RAWS at SP + 20 (as fw/can4.s: the SAMPLE
         OUT     RAW, r0         ; completes in the first slot after SP, so the two OUTs need two times

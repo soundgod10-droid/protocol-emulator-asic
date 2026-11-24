@@ -361,6 +361,7 @@ async def test_can2_sweep(dut):
                      f"delay 0 and {DELAY}{', arbitration lost at each of the 12 arbitration bits' if name == 'S4' else ''}): "
                      f"{'correct' if f is None else 'FAULT ' + f[:220]}")
         log.info(lines[-1])
+    save()
     holes = []
     for bt in range(BT_MARGIN, 241, 4):
         f = full_set("S4", bt, sp_of(bt), offsets=(0, 2), ppms=(5000, -5000), delays=(DELAY,))

@@ -1,0 +1,307 @@
+; fw/can4.s - CAN 2.0A node (standard format) on four threads for 500 kbit/s: transmitter with
+; arbitration (thread 0, start at label tx), bus sampler (thread 1, label rx1), destuffing and frame
+; parser (thread 2, label rx2), CRC-15 check and ACK (thread 3, label rx3).
+;
+; What it does:
+;   Pins: CAN_RX = ui_in[4] (from the RXD output of a CAN transceiver, the bus level). TXA = uio[4]
+;   (thread 0) and TXB = uio[5] (thread 3), both open drain, wired together to the TXD input of the
+;   transceiver with a pull-up resistor (wired AND), as fw/can.s. Five more uio pins are channels
+;   between the threads: each is an output of one thread that the next thread reads back through its
+;   input synchronizer (a uio pin with OE = 1 reads its own value, docs/isa.md 5.1), so an OUT in one
+;   thread is an edge that a WAIT in the other thread sees 3 cycles later, at the time the writer set.
+;   RAW = uio[0] and RAWS = uio[1] (thread 1 to thread 2: the sampled bus bit, and a level that changes
+;   at each sample), BIT = uio[3] and BITS = uio[2] (thread 2 to thread 3: each destuffed bit and its
+;   strobe), LAST = uio[6] (thread 2 to thread 3: 1 with the last CRC bit). These five pins must not be
+;   loaded or driven on the board.
+;   Thread 0: as fw/can.s (bus idle for 11 bit times, the host's stuffed stream, arbitration loss in
+;   the first 16 bits, the bus levels of the last word or 0xFFFF).
+;   Thread 1 synchronizes on each SOF edge (hard synchronization) and on each recessive-to-dominant
+;   edge up to SP - 20 cycles into a bit (resynchronization), samples the bus at the sample point SP,
+;   and gives the sampled bit to thread 2 16 cycles after the sample point (RAW = the bit, RAWS
+;   changes). After 8 recessive bits in a row (ACK delimiter and EOF) the bus is idle: it waits for
+;   the next SOF edge with no timeout.
+;   Thread 2 takes each sampled bit at the RAWS edge, removes the stuff bits (the bit after 5 equal
+;   bits), gives each destuffed bit to thread 3 (BIT, BITS), collects the destuffed bits into host
+;   words, reads RTR and the DLC to find the last CRC bit, and marks that bit with LAST. No RAWS edge
+;   for 1.55 bit times ends the frame.
+;   Thread 3 takes each destuffed bit at the BITS edge, computes the CRC-15, and at the bit marked
+;   LAST sends a dominant ACK slot (an event at the start of the slot) when the CRC register is 0 and
+;   thread 0 does not send this frame. No BITS edge for 3 bit times ends the frame (a stuff bit makes
+;   a gap of 2 bit times).
+;   Bit time BT and sample point SP in clock cycles are set with .equ when the host assembles the
+;   file. Bosch CAN Specification 2.0 Part A: frame (pages 11 to 14), interframe space (19), stuffing
+;   (22), bit monitoring (23), bit timing and synchronization (27 to 30).
+;
+; Why:
+;   fw/can.s does the receiver's work (resynchronization, destuffing, CRC, words, ACK) in one thread,
+;   and the resynchronization WAIT of the next bit must be issued before that bit's edge (docs/isa.md
+;   6.3), so all the work after the sample point must fit in BT - SP cycles: 250 kbit/s (BT 240).
+;   Here the work is spread over three threads that hand the bits on through pins: each thread's work
+;   per bit only has to fit in one bit time (one slot every 4 cycles, docs/isa.md 3.1), and the
+;   sampler issues its next WAIT 40 cycles after the sample point. The cost: all four threads and five
+;   uio pins. fw/can3.s is the same with one receive thread after the sampler (3 threads); the
+;   measured limits of fw/can.s, fw/can3.s and this file are in test/test_can2.py.
+;
+; Host words to thread 0, and the word from thread 0 for each frame: as fw/can.s.
+; Words from thread 2 for each frame on the bus (PUSH.NB; the host must read them before four are
+;   complete): the destuffed bits from SOF to the last CRC bit: first word 12 bits (SOF, identifier)
+;   in bits 11 to 0, then words of 16 bits, then the rest under a mark bit (the highest 1).
+; Word from thread 3 for each frame: the CRC register after the last CRC bit: 0 = the CRC matches.
+; Limits: measured in test/test_can2.py (model: the smallest bit time at each sample point, the
+;   other node's clock at -0.5 % and +0.5 %, transceiver loop delay 0 and 11 cycles, 4 start phases;
+;   the RTL at 60 MHz): see the file's log and the stage record.
+; Not done: as fw/can.s (error frames, overload frames, error counters, stuff and form error checks:
+;   a stuff error shows as a CRC error and no ACK; DLC 9 to 15; bit errors after the arbitration
+;   field). A frame whose last CRC bit thread 2 cannot find (a wrong DLC after a stuff error) ends at
+;   the next quiet period of the channels.
+
+        .equ    RX, UI4
+        .equ    TXA, UIO4
+        .equ    TXB, UIO5
+        .equ    RAW, UIO0       ; thread 1 to thread 2: the sampled bus bit
+        .equ    RAWS, UIO1      ; thread 1 to thread 2: changes at each sample
+        .equ    BITS, UIO2      ; thread 2 to thread 3: changes at each destuffed bit
+        .equ    BIT, UIO3       ; thread 2 to thread 3: the destuffed bit (bit 3 of PINS)
+        .equ    LAST, UIO6      ; thread 2 to thread 3: 1 with the last CRC bit
+        .equ    BT, 120         ; bit time in cycles (500 kbit/s at 60 MHz)
+        .equ    SP, 66          ; sample point after the start of the bit (55 %)
+
+; ----- thread 0: transmitter (as fw/can.s). r0 stream word, r1 bus levels, r2 bit count, r3 temporary.
+tx:     TNOW    8
+        OUT     TXA, 1          ; released
+tidle:  PULL    r3              ; M
+        ST      r3, TN
+        PULL    r0              ; first stream word
+        TSYNC   24
+tw:     LDI     r2, 11          ; 11 windows of BT - 47 cycles: their ends move 47 cycles against the
+tw1:    TADD    BT - 47         ; bit grid at each window, so the bus edges (at bit ends) cannot keep
+        WAIT    RX, ANY, r3, TO, CT ; falling between two WAITs
+        BES     tw              ; a bus edge: T = its time; wait 11 quiet bit times from it
+        DJNZ    r2, tw1
+        TADD    470             ; 11 x (BT - 47) + 470 = 11 BT - 47
+        WAIT    RX, ANY, r3, TO, CT
+        BES     tw
+        TADD    44              ; SOF pin edge 11 bit times after the last bus edge: the end of the
+                                ; intermission, when other waiting nodes start too (Part A page 19)
+        LDI     r3, 1
+        ST      r3, TXING       ; thread 3 must not ACK this frame
+        LDI     r2, 16
+ta:     ROR     r0, 15          ; next bit to bit 0
+        OUT     TXA, r0
+        TADD    SP
+        SAMPLE  RX, r1<<
+        TADD    BT - SP
+        BES     ta1
+        MOV     r3, r0
+        ANDI    r3, 1
+        BNE     lost            ; sent recessive, read dominant
+ta1:    DJNZ    r2, ta
+nw:     LD      r3, TN
+        ADDI    r3, -1
+        BMI     tend            ; no word left
+        ST      r3, TN
+        PULL.NB r0
+        LDI     r2, 16
+tb:     ROR     r0, 15
+        OUT     TXA, r0
+        TADD    SP
+        SAMPLE  RX, r1<<
+        TADD    BT - SP
+        DJNZ    r2, tb
+        JMP     nw
+tend:   PUSH    r1              ; bus levels of the last word
+        LDI     r3, 0
+        ST      r3, TXING
+        JMP     tidle
+lost:   LDI     r3, 0
+        ST      r3, TXING
+        LD      r3, TN          ; take the rest of the frame
+dl:     ADDI    r3, -1
+        BMI     dd
+        PULL    r0
+        JMP     dl
+dd:     LDI     r3, 0
+        NOT     r3, r3
+        PUSH    r3              ; 0xFFFF: lost
+        JMP     tidle
+
+; ----- thread 1: bus sampler. r0 bus history (8 bits), r1 RAWS level, r3 edge time.
+rx1:    TNOW    12
+        OUT     RAW, 1
+        OUT     RAWS, 0         ; both channel pins driven from the start: no edge before the first sample
+        LDI     r1, 0
+ridle:  WAIT    RX, FALL, r3, CT ; SOF: hard synchronization, T = edge
+        LDI     r0, 0
+        JMP     rsy
+rb:     TADD    SP - 20         ; last resynchronization time
+        WAIT    RX, FALL, r3, TO, CT
+        BEC     rs
+rsy:    TADD    SP - 23         ; synchronized: T = edge - 3 + SP - 20 (TADD cannot subtract)
+rs:     XORI    r1, 1           ; the RAWS level of this bit (a free slot before the sample)
+        TADD    20              ; T = sample point
+        SAMPLE  RX, r0<<
+        TADD    16              ; hand-over time SP + 16: the two OUTs below need a lead of 4
+        OUT     RAW, r0         ; bit 0 of r0: the sampled bit
+        OUT     RAWS, r1        ; same time: thread 2 reads RAW 5 to 8 cycles after the RAWS edge
+        TADD    BT - SP - 16    ; T = start of the next bit
+        ANDI    r0, 0xFF
+        CMPI    r0, 0xFF
+        BEQ     ridle           ; 8 recessive bits in a row (ACK delimiter and EOF): the bus is idle
+        JMP     rb
+
+; ----- thread 2: destuffing and frame parser. r0 bus history, r1 count of destuffed bits (its bit 0 is
+; the BITS level), r2 destuffed bits with a word mark, r3 temporary.
+rx2:    TNOW    16
+        OUT     BIT, 0
+        OUT     BITS, 0
+        OUT     LAST, 0
+r2q:    TADD    BT              ; no RAWS edge for BT + SP cycles (1.55 bit times): the frame ended
+        TADD    SP
+        WAIT    RAWS, ANY, r3, TO, CT
+        BES     r2q
+        LDI     r0, 0x55        ; history with no 5 equal bits: SOF is not a stuff bit
+        LDI     r1, 19          ; negative at the 20th destuffed bit: the DLC is known
+        LDI     r2, 16          ; word mark at bit 4: the first word has 12 bits
+        WAIT    RAWS, ANY, r3, CT ; the SOF sample (no timeout: the bus can be idle for long)
+        JMP     rb1b
+; the bits up to the DLC
+rb1:    WAIT    RAWS, ANY, r3, TO, CT ; T = the edge
+        BEC     r2q
+rb1b:   IOR     r3, PINS
+        ANDI    r3, 1           ; RAW = uio[0]: the sampled bit
+        ADDI    r1, -1
+        BMI     re1             ; the 20th destuffed bit
+        TADD    40              ; hand-over to thread 3 at T + 40 (the second OUT needs a lead of 4)
+        OUT     BIT, r3
+        OUT     BITS, r1        ; bit 0 of the count changes with each destuffed bit
+        TADD    BT + SP - 40    ; timeout of the next RAWS edge
+        SHL     r2, 1           ; C = the word mark
+        OR      r2, r3
+        BCC     rc1
+        PUSH.NB r2              ; 16 destuffed bits (12 in the first word)
+        LDI     r2, 1
+rc1:    SHL     r0, 1
+        OR      r0, r3
+        MOV     r3, r0
+        ANDI    r3, 0x1F
+        BEQ     rbs1            ; 5 equal bits: the next bit is a stuff bit
+        CMPI    r3, 0x1F
+        BEQ     rbs1
+        JMP     rb1
+rbs1:   WAIT    RAWS, ANY, r3, TO, CT ; a stuff bit: into the history only
+        BEC     r2q
+        IOR     r3, PINS
+        ANDI    r3, 1
+        TADD    BT + SP
+        SHL     r0, 1
+        OR      r0, r3
+        JMP     rb1             ; the bit after a stuff bit is never a stuff bit
+re1:    TADD    40              ; the 20th destuffed bit: hand it on, then count to the last CRC bit
+        OUT     BIT, r3
+        OUT     BITS, r1
+        TADD    BT + SP - 40
+        SHL     r2, 1
+        OR      r2, r3          ; r2: mark, RTR, IDE, r0, DLC in bits 4 to 1, this bit
+        SHL     r0, 1
+        OR      r0, r3
+        MOV     r3, r2
+        SHR     r3, 1
+        ANDI    r3, 0x4F        ; RTR (bit 6) and DLC
+        CMPI    r3, 0x40
+        BCC     re2             ; data frame
+        LDI     r3, 0           ; remote frame: no data field
+re2:    SHL     r3, 3           ; 8 x DLC
+        ADDI    r3, 13          ; + 15 CRC bits - 2: negative at the last CRC bit; odd, so bit 0 keeps the BITS level
+        MOV     r1, r3
+        MOV     r3, r0
+        ANDI    r3, 0x1F
+        BEQ     rbs2
+        CMPI    r3, 0x1F
+        BEQ     rbs2
+        JMP     rb2
+; the data and CRC bits
+rb2:    WAIT    RAWS, ANY, r3, TO, CT
+        BEC     r2q
+        IOR     r3, PINS
+        ANDI    r3, 1
+        ADDI    r1, -1
+        BMI     lastf           ; the last CRC bit
+        TADD    40
+        OUT     BIT, r3
+        OUT     BITS, r1
+        TADD    BT + SP - 40
+        SHL     r2, 1
+        OR      r2, r3
+        BCC     rc2
+        PUSH.NB r2
+        LDI     r2, 1
+rc2:    SHL     r0, 1
+        OR      r0, r3
+        MOV     r3, r0
+        ANDI    r3, 0x1F
+        BEQ     rbs2
+        CMPI    r3, 0x1F
+        BEQ     rbs2
+        JMP     rb2
+rbs2:   WAIT    RAWS, ANY, r3, TO, CT
+        BEC     r2q
+        IOR     r3, PINS
+        ANDI    r3, 1
+        TADD    BT + SP
+        SHL     r0, 1
+        OR      r0, r3
+        JMP     rb2
+lastf:  TADD    44              ; the last CRC bit: LAST before its strobe (thread 3 reads LAST after the CRC)
+        OUT     LAST, 1
+        OUT     BIT, r3
+        OUT     BITS, r1
+        SHL     r2, 1
+        OR      r2, r3
+        BCC     lf1
+        PUSH.NB r2
+        LDI     r2, 1
+lf1:    PUSH.NB r2              ; the last destuffed bits under the mark
+        TADD    100
+        OUT     LAST, 0         ; cleared after thread 3 has read it, long before the next frame
+        JMP     r2q
+
+; ----- thread 3: CRC-15 and ACK. r0 three bit times (the frame-end timeout), r1 CRC_RG(14:0) in bits
+; 15 to 1, r3 temporary.
+rx3:    TNOW    8
+        OUT     TXB, 1          ; released
+        LDI     r0, BT
+        MOV     r3, r0
+        ADD     r0, r3
+        ADD     r0, r3          ; 3 BT: no BITS edge for 3 bit times (a stuff bit makes 2) = the frame ended
+r3q:    LDI     r1, 0
+r3b:    TADD    r0
+        WAIT    BITS, ANY, r3, TO, CT
+        BEC     r3q
+        IOR     r3, PINS
+        ANDI    r3, 8           ; BIT = uio[3]
+        IOW     r3, FLAGS       ; E = the bit
+        SHL     r1, 1           ; C = CRC_RG(14)
+        BES     q1
+        BCC     q3              ; bit 0, CRC_RG(14) 0
+        JMP     q2
+q1:     BCS     q3              ; bit 1, CRC_RG(14) 1
+q2:     ROR     r1, 8
+        XORI    r1, 0x8B        ; xor 4599hex in bits 15 to 1 (8B32hex)
+        ROR     r1, 8
+        XORI    r1, 0x32
+q3:     IOR     r3, PINS
+        ANDI    r3, 0x40        ; LAST = uio[6]
+        BEQ     r3b
+        MOV     r1, r1          ; the last CRC bit: Z = the CRC matches
+        BNE     r3na            ; CRC error: no ACK
+        LD      r3, TXING
+        MOV     r3, r3
+        BNE     r3na            ; thread 0 sends this frame
+        TADD    BT + BT - SP - 66 ; T = start of the ACK slot (this edge is SP + 66 cycles into the last CRC bit)
+        OUT     TXB, 0          ; ACK slot
+        TADD    BT
+        OUT     TXB, 1          ; released at the ACK delimiter
+r3na:   PUSH.NB r1              ; CRC word: 0 = the CRC matches
+        JMP     r3q
+TN:     .word   0
+TXING:  .word   0

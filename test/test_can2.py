@@ -347,6 +347,7 @@ async def test_can2_sweep(dut):
                      f"{F_MHZ * 1e3 / last if last else 0:.0f} kbit/s at 60 MHz, SP 55 %, reduced set; first failure {why}")
         log.info(lines[-1])
     lines.append(f"sweep done after {time.perf_counter() - t_start:.0f} s")
+    save()
     # The whole set at the claimed values.
     claims = [("S0", 240), ("S4", BT_STD), ("S4", BT_MARGIN)]
     if smallest["S3"] is not None:

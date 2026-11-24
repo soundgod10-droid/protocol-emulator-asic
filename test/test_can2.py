@@ -386,6 +386,41 @@ async def test_can2_sweep(dut):
     assert n_ok == 2
 
 
+def first_late(name, bt, sp, part, delay=DELAY, node_ppm=0, off=0):
+    """Diagnostic: cycle, thread, address and source line of the first LATE or ERR in one part of a case."""
+    prog, pcs, go = program(name, bt, sp)
+    kw = dict(delay=delay, node_ppm=node_ppm)
+    if part == "tx":
+        bench, m, node = run(name, bt, sp, **kw)
+        bench.run(400 + off)
+        bench.send(0, *[w for fr in fx.CAN_FRAMES for w in fx.can_tx_words(fr)[0]])
+    else:
+        bench, m, node = run(name, bt, sp, node_frames=fx.NODE_FRAMES, node_start=400 + off, **kw)
+    n = STRUCTURES[name][1]
+    for _ in range(int(800 * bt)):
+        bench.run(1)
+        for t in range(n):
+            th = m.threads[t]
+            if th.status:
+                return (f"{name} BT {bt} SP {sp} {part} delay {delay} phase {off}: cycle {m.cycle}: thread {t} status "
+                        f"{th.status} at address {th.pc}: {prog.source[th.pc][1].strip()}")
+    return f"{name} BT {bt} SP {sp} {part} delay {delay} phase {off}: no status change in 800 bit times"
+
+
+@cocotb.test(skip=GL)
+async def test_can2_first_late(dut):
+    """Diagnostic: the first LATE or ERR (thread, address, source line) of each structure at the bit times where the
+    sweep failed; written to build/can2_late.txt."""
+    lines = [first_late("S4", 240, sp_of(240), "tx"), first_late("S3", 240, sp_of(240), "tx"),
+             first_late("S4", BT_STD, sp_of(BT_STD), "tx", delay=0), first_late("S4", BT_STD, sp_of(BT_STD), "rx", delay=0),
+             first_late("S4", 160, sp_of(160), "tx"), first_late("S0", 184, sp_of(184), "rx", off=1)]
+    for line in lines:
+        dut._log.info(line)
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    with open(os.path.join(ROOT, "build", "can2_late.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 # ----- RTL -----
 
 

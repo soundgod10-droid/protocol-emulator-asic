@@ -129,9 +129,9 @@ r2q:    TADD    BT              ; no RAWS edge for BT + SP cycles (1.55 bit time
         ST      r3, CNT
         WAIT    RAWS, ANY, r3, CT ; the SOF sample (no timeout)
         JMP     rbb
-rb:     WAIT    RAWS, ANY, r3, TO, CT ; T = the edge
+r2b:    WAIT    RAWS, ANY, r3, TO, CT ; T = the edge
         BEC     r2q
-rbb:    IOR     r3, PINS
+r2bb:   IOR     r3, PINS
         ANDI    r3, 1           ; RAW = uio[0]: the sampled bit
         SHL     r0, 1
         OR      r0, r3          ; history, bit 0 = this bit

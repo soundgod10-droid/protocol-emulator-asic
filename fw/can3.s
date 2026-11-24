@@ -173,7 +173,7 @@ rbs:    WAIT    RAWS, ANY, r3, TO, CT ; a stuff bit: into the history only
         TADD    BT + SP
         SHL     r0, 1
         OR      r0, r3
-        JMP     rb              ; the bit after a stuff bit is never a stuff bit
+        JMP     r2b             ; the bit after a stuff bit is never a stuff bit
 re1:    MOV     r3, r2
         ANDI    r3, 0x4F        ; RTR (bit 6) and DLC (r2: mark, RTR, IDE, r0, DLC)
         CMPI    r3, 0x40

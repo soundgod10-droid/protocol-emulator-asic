@@ -20,8 +20,8 @@
 ;   55 % sample point, measured in test/test_can2.py).
 ;   Thread 1 synchronizes on each SOF edge (hard synchronization) and on each recessive-to-dominant
 ;   edge up to SP - 20 cycles into a bit (resynchronization), samples the bus at the sample point SP,
-;   and gives the sampled bit to thread 2 16 cycles after the sample point (RAW = the bit, RAWS
-;   changes). After 8 recessive bits in a row (ACK delimiter and EOF) the bus is idle: it waits for
+;   and gives the sampled bit to thread 2 after the sample point (RAW = the bit at SP + 16, RAWS
+;   changes at SP + 20). After 8 recessive bits in a row (ACK delimiter and EOF) the bus is idle: it waits for
 ;   the next SOF edge with no timeout.
 ;   Thread 2 takes each sampled bit at the RAWS edge, removes the stuff bits (the bit after 5 equal
 ;   bits), gives each destuffed bit to thread 3 (BIT, BITS), collects the destuffed bits into host

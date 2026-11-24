@@ -89,26 +89,33 @@ tw1:    TADD    BT - 47         ; bit grid at each window, so the bus edges (at 
 ta:     ROR     r0, 15          ; next bit to bit 0
         OUT     TXA, r0
         TADD    SP
-        SAMPLE  RX, r1<<
+        DJNZ    r2, ta3
+        JMP     fetch           ; bit 16 is after the arbitration field (13 bits and at most 2 stuff bits)
+ta3:    SAMPLE  RX, r1<<
         TADD    BT - SP
-        BES     ta1
+        BES     ta              ; read recessive: no loss
         MOV     r3, r0
         ANDI    r3, 1
         BNE     lost            ; sent recessive, read dominant
-ta1:    DJNZ    r2, ta
-nw:     LD      r3, TN
-        ADDI    r3, -1
-        BMI     tend            ; no word left
+        JMP     ta
+fetch:  LD      r3, TN          ; last bit of a word: the next word is fetched before the sample of this
+        ADDI    r3, -1          ; bit, so that the first OUT of the next word comes 5 slots after the
+        BMI     tlast           ; sample and not 13 (fw/can.s needs BT >= SP + 72 for that path)
         ST      r3, TN
         PULL.NB r0
         LDI     r2, 16
+        SAMPLE  RX, r1<<
+        TADD    BT - SP
 tb:     ROR     r0, 15
         OUT     TXA, r0
         TADD    SP
-        SAMPLE  RX, r1<<
+        DJNZ    r2, tb3
+        JMP     fetch
+tb3:    SAMPLE  RX, r1<<
         TADD    BT - SP
-        DJNZ    r2, tb
-        JMP     nw
+        JMP     tb
+tlast:  SAMPLE  RX, r1<<        ; the last bit of the frame (no word left)
+        TADD    BT - SP
 tend:   PUSH    r1              ; bus levels of the last word
         LDI     r3, 0
         ST      r3, TXING

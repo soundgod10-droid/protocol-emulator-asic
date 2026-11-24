@@ -112,9 +112,9 @@ rsy:    TADD    SP - 23         ; synchronized: T = edge - 3 + SP - 20
 rs:     XORI    r1, 1           ; the RAWS level of this bit
         TADD    20              ; T = sample point
         SAMPLE  RX, r0<<
-        TADD    16              ; hand-over time SP + 16
-        OUT     RAW, r0
-        OUT     RAWS, r1
+        TADD    16              ; hand-over: RAW at SP + 16, RAWS at SP + 20 (as fw/can4.s: the SAMPLE
+        OUT     RAW, r0         ; completes in the first slot after SP, so the two OUTs need two times
+        OUT     RAWS, r1, 4     ; for a lead of 4 each)
         TADD    BT - SP - 16    ; T = start of the next bit
         ANDI    r0, 0xFF
         CMPI    r0, 0xFF

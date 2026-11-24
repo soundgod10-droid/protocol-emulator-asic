@@ -143,12 +143,12 @@ rx1:    TNOW    12
 ridle:  WAIT    RX, FALL, r3, CT ; SOF: hard synchronization, T = edge
         LDI     r0, 0
         JMP     rsy
-rb:     TADD    SP - 20         ; last resynchronization time
-        WAIT    RX, FALL, r3, TO, CT
-        BEC     rs
-rsy:    TADD    SP - 23         ; synchronized: T = edge - 3 + SP - 20 (TADD cannot subtract)
+rb:     TADD    SP - 24         ; last resynchronization time: on the timeout path (WAIT, BEC, XORI,
+        WAIT    RX, FALL, r3, TO, CT ; TADD, SAMPLE) the SAMPLE is issued 17 to 20 cycles after it
+        BEC     rs              ; and needs a lead of 4 (with SP - 20 it was LATE at every bit time)
+rsy:    TADD    SP - 27         ; synchronized: T = edge - 3 + SP - 24 (TADD cannot subtract)
 rs:     XORI    r1, 1           ; the RAWS level of this bit (a free slot before the sample)
-        TADD    20              ; T = sample point
+        TADD    24              ; T = sample point
         SAMPLE  RX, r0<<
         TADD    16              ; hand-over: RAW at SP + 16, RAWS at SP + 20. The SAMPLE completes in the
         OUT     RAW, r0         ; first slot after SP (docs/isa.md 3.2), so the OUTs are issued 9 to 12 and

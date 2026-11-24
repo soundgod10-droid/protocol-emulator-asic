@@ -1,0 +1,468 @@
+# SPDX-License-Identifier: Apache-2.0
+"""CAN 2.0A node at 500 kbit/s: fw/can4.s (four threads) and fw/can3.s (three threads) against the independent CAN
+node model of test_flex.py, in the reference model and on the RTL at 60 MHz, beside fw/can.s (two threads).
+
+What it does:
+  The node and bus models are test_flex.CanNode and test_flex.CanBus (written from the Bosch CAN Specification 2.0
+  Part A), unchanged. A case runs the three parts of test_flex.can_case (the chip sends CAN_FRAMES to the node, the
+  node sends NODE_FRAMES to the chip, one arbitration that the chip loses) with the node's clock at -0.5 %, 0 or
+  +0.5 %, a transceiver loop delay of 0 or 11 cycles (183 ns at 60 MHz: the TCAN1042-Q1 loop delay maximum is
+  175 ns) and 4 start phases. The sweep lowers the bit time BT from 240 cycles in steps of 4 at a sample point of
+  55 % until a structure fails, and records the first fault (the negative control one step below). The claimed
+  values get the whole set, plus an arbitration lost at each of the 11 identifier bits and the RTR bit, a node
+  frame with a wrong CRC (no ACK, CRC word not 0), a sender that leaves out a stuff bit (no ACK), and the sample
+  point swept from 50 % to 85 % at BT 120. The table is written to build/can2_sweep.txt as well as to the log.
+  The RTL tests run fw/can4.s at BT 120 (500 kbit/s) and 114 and fw/can3.s at its rated bit time on the chip, in
+  lockstep with the reference model; the same tests run on the gate-level netlist (gl_fw workflow).
+
+Why:
+  fw/can.s reaches 250 kbit/s (BT 240): its receiver thread must issue the next resynchronization WAIT before the
+  next bus edge, so all the work after the sample point fits in BT - SP cycles. fw/can4.s spreads the receiver over
+  three threads that hand the bits on through pins (docs/isa.md 5.1: a uio pin reads back its own value), so only
+  the sampler is bound by that latency. This file measures what each split gives with the same chip and keeps the
+  numbers of the ones that fall short.
+
+Conditions: logic simulation at 60 MHz with ideal pins; the loop delay stands for the transceiver and the pad delays
+(docs/verification.md section 9); the channel pins between the threads are not loaded.
+"""
+
+import os
+import sys
+import time
+from collections import deque
+
+import cocotb
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "model"))
+sys.path.insert(0, os.path.join(ROOT, "asm"))
+sys.path.insert(0, os.path.join(ROOT, "test"))
+import pe_asm  # noqa: E402
+import pe_model  # noqa: E402
+import test_flex as fx  # noqa: E402
+import test_fw_full as ff  # noqa: E402
+import test_rtl_fw as rf  # noqa: E402
+
+GL = os.environ.get("GATES") == "yes"
+F_MHZ = 60
+DELAY = 11  # transceiver loop delay in cycles: 183 ns at 60 MHz, above the 175 ns maximum of the TCAN1042-Q1
+P_RAW, P_RAWS, P_BITS, P_BIT, P_LAST = 0, 1, 2, 3, 6  # channel pins between the threads (fw/can4.s)
+BT_STD = 120  # 500 kbit/s at 60 MHz
+BT_MARGIN = 114  # 5 % under the standard bit time
+SP_FRAC = 0.55
+
+# name: (file, threads that run, owner map, the thread whose words carry the destuffed bits, the thread whose words
+# carry the CRC word of each frame)
+STRUCTURES = {
+    "S0": ("can.s", 2, {fx.P_TXA: 0, fx.P_TXB: 1}, 1, 1),
+    "S3": ("can3.s", 3, {fx.P_TXA: 0, fx.P_TXB: 2, P_RAW: 1, P_RAWS: 1}, 2, 2),
+    "S4": ("can4.s", 4, {fx.P_TXA: 0, fx.P_TXB: 3, P_RAW: 1, P_RAWS: 1, P_BITS: 2, P_BIT: 2, P_LAST: 2}, 2, 3),
+}
+WHAT = {
+    "S0": "fw/can.s, 2 threads: transmitter; receiver with resynchronization, destuffing, CRC, words and ACK",
+    "S3": "fw/can3.s, 3 threads: transmitter; sampler; receiver with destuffing, CRC, words and ACK",
+    "S4": "fw/can4.s, 4 threads: transmitter; sampler; parser (destuffing, words, frame end); CRC and ACK",
+}
+START_LABELS = {"S0": ("rx",), "S3": ("rx1", "rx2"), "S4": ("rx1", "rx2", "rx3")}
+
+
+def program(name, bt, sp):
+    fname = STRUCTURES[name][0]
+    prog = pe_asm.assemble(ff.source(fname, BT=bt, SP=sp), fname, 0)
+    pcs = [0] + [prog.symbols[lab][0] for lab in START_LABELS[name]]
+    pcs += [0] * (4 - len(pcs))
+    n = STRUCTURES[name][1]
+    return prog, tuple(pcs), tuple(i < n for i in range(4))
+
+
+def node_for(bt, node_ppm, node_sp, frames, start):
+    nbt = bt * (1 + node_ppm * 1e-6)
+    return fx.CanNode(nbt, round(0.75 * nbt) if node_sp is None else node_sp, sjw=max(1, round(nbt / 10)),
+                      frames=[dict(f) for f in frames], start=start)
+
+
+def run(name, bt, sp, node_frames=(), node_ppm=0, node_sp=None, node_start=0, delay=DELAY, node=None):
+    """Chip (the threads of the structure) and one model node (or the given node). Returns (bench, model, node)."""
+    prog, pcs, go = program(name, bt, sp)
+    m = pe_model.PeModel(prog.words, start_pc=pcs, run=go, owner=ff.owners(STRUCTURES[name][2]),
+                         open_drain=fx.od((fx.P_TXA, fx.P_TXB)))
+    if node is None:
+        node = node_for(bt, node_ppm, node_sp, node_frames, node_start)
+    return ff.Bench(m, inputs=fx.CanBus([node], delay)), m, node
+
+
+def parse_bits(words):
+    """Frames (destuffed bits) from the words of a thread that gives no CRC word (fw/can4.s thread 2)."""
+    out, i = [], 0
+    while i + 1 < len(words):
+        bits = [(words[i] >> (11 - j)) & 1 for j in range(12)] + [(words[i + 1] >> (15 - j)) & 1 for j in range(16)]
+        i += 2
+        total = 19 + (0 if bits[12] else 8 * min(fx.bits_value(bits[15:19]), 8)) + 15
+        while total - len(bits) >= 16 and i < len(words):
+            bits += [(words[i] >> (15 - j)) & 1 for j in range(16)]
+            i += 1
+        if i >= len(words):
+            raise IndexError("frame not complete")
+        w = words[i]
+        p = w.bit_length() - 1
+        bits += [(w >> (p - 1 - j)) & 1 for j in range(p)]
+        out.append(bits)
+        i += 1
+    return out
+
+
+def frames_of(name, bench):
+    """[(destuffed bits, CRC word)] that the host read for each frame on the bus."""
+    _, _, _, t_bits, t_crc = STRUCTURES[name]
+    if t_bits == t_crc:
+        return fx.can_rx_parse(bench.words(t_bits))
+    frames = parse_bits(bench.words(t_bits))
+    crcs = bench.words(t_crc)
+    return [(b, crcs[k] if k < len(crcs) else None) for k, b in enumerate(frames)]
+
+
+def fault(name, bench, m, node, log=(), chip_frames=(), node_frames=(), expect_lost=0):
+    """Text of the first fault, or None: no LATE, ERR or stop on any running thread; no node error; the words of
+    the receiving threads give every frame on the bus as the node read it, with a matching CRC; each chip frame on
+    the bus once and acknowledged; each node frame acknowledged (test_flex.can_fault for any structure)."""
+    _, nthreads, _, t_bits, _ = STRUCTURES[name]
+    for n in range(nthreads):
+        th = m.threads[n]
+        if th.status or not th.run:
+            return f"chip thread {n} status {th.status}, run {th.run}, {th.stop_reason}"
+    if node.errors:
+        return f"node errors {node.errors[:3]}"
+    try:
+        rx = frames_of(name, bench)
+    except IndexError:
+        return f"the words of thread {t_bits} cannot be parsed: {[hex(w) for w in bench.words(t_bits)]}"
+    if len(rx) != len(node.received):
+        return (f"thread {t_bits} reported {len(rx)} frames, the node saw {len(node.received)}: chip "
+                f"{[(hex(fx.can_decode(b)['ident']), fx.can_decode(b)['data'], crcw) for b, crcw in rx]}, node "
+                f"{[(hex(r['ident']), r['data']) for r in node.received]}; words {[hex(w) for w in bench.words(t_bits)[:8]]}")
+    for (bits, crcw), r in zip(rx, node.received):
+        d = fx.can_decode(bits)
+        want = dict((k, r[k]) for k in ("ident", "rtr", "dlc", "data"))
+        if crcw != 0 or not r["crc_ok"] or d != want:
+            return f"chip read {d} CRC word {crcw}, the node read {r}"
+    seen = [dict((k, r[k]) for k in ("ident", "rtr", "dlc", "data")) for r in node.received]
+    for i, f in enumerate(chip_frames):
+        d = fx.can_decode(fx.can_bits(**f))
+        if seen.count(d) != 1:
+            return f"chip frame {d} on the bus {seen.count(d)} times"
+        oks = [(s, ab) for j, s, ab in log if j == i and s != 0xFFFF]
+        if len(oks) != 1 or oks[0][0] is None or (oks[0][0] >> oks[0][1]) & 1:
+            return f"chip frame {d}: status words {[(hex(s) if s is not None else None) for j, s, _ in log if j == i]}"
+    lost = sum(1 for _, s, _ in log if s == 0xFFFF)
+    if lost != expect_lost:
+        return f"chip lost {lost} times, expected {expect_lost}"
+    for f in node_frames:
+        if fx.can_decode(fx.can_bits(**f)) not in seen:
+            return f"node frame {f} not on the bus"
+    if node.results.count("ack") != len(node_frames) or node.pending:
+        return f"node results {node.results}, {len(node.pending)} frames not sent"
+    return None
+
+
+def arb_frames(k):
+    """Node frames (a warm-up frame, then the frame that wins) and the chip frame that loses the arbitration at
+    identifier bit k (k = 0 is ID-10, the first bit on the bus) or at the RTR bit (k = 11): the chip sends recessive
+    there, the node dominant, and the bits before are the same. The 7 most significant identifier bits are not all
+    recessive (Part A page 11)."""
+    if k == 11:
+        chip = dict(ident=0x77F, data=[], rtr=True, dlc=2)
+        win = dict(ident=0x77F, data=[0x44, 0x55])
+    else:
+        ident = 0x7BF if k == 3 else 0x77F  # bit 10 - k of the chip identifier must be 1
+        chip = dict(ident=ident, data=[0x22, 0x33])
+        win = dict(ident=ident & ~(1 << (10 - k)), data=[0x44])
+    return [dict(ident=0x700, data=[0x11]), win], [chip]
+
+
+def case(name, bt, sp, delay=DELAY, node_ppm=0, node_sp=None, offsets=(0,), parts=("tx", "rx", "arb"), arb_bits=()):
+    """None if, at each start phase, the chip sends CAN_FRAMES (acknowledged by the node), receives and acknowledges
+    NODE_FRAMES, loses one arbitration at the last identifier bit (takes the winner's frame, then sends its frame),
+    and loses the arbitration at each bit in arb_bits; else the first fault."""
+    kw = dict(delay=delay, node_ppm=node_ppm, node_sp=node_sp)
+    for off in offsets:
+        if "tx" in parts:
+            bench, m, node = run(name, bt, sp, **kw)
+            bench.run(400 + off)
+            log = fx.can_send_all(bench, fx.CAN_FRAMES, bt)
+            bench.run(int(20 * bt))
+            f = fault(name, bench, m, node, log, fx.CAN_FRAMES)
+            if f:
+                return f"chip to node, phase {off}: {f}"
+        if "rx" in parts:
+            bench, m, node = run(name, bt, sp, node_frames=fx.NODE_FRAMES, node_start=400 + off, **kw)
+            bench.run(int(300 * bt))
+            f = fault(name, bench, m, node, node_frames=fx.NODE_FRAMES)
+            if f:
+                return f"node to chip, phase {off}: {f}"
+        arbs = []
+        if "arb" in parts:
+            arbs.append(("last identifier bit", [dict(ident=0x700, data=[0x11]), dict(ident=0x3C1, data=[0x44])],
+                         [dict(ident=0x3C2, data=[0x22, 0x33])]))
+        for k in arb_bits:
+            node_f, chip_f = arb_frames(k)
+            arbs.append((f"identifier bit {k}" if k < 11 else "RTR bit", node_f, chip_f))
+        for what, node_f, chip_f in arbs:
+            bench, m, node = run(name, bt, sp, node_frames=node_f, node_start=400 + off, **kw)
+            bench.run(400 + off + int(30 * bt))
+            log = fx.can_send_all(bench, chip_f, bt)
+            bench.run(int(20 * bt))
+            f = fault(name, bench, m, node, log, chip_f, node_f, expect_lost=1)
+            if f:
+                return f"arbitration at the {what}, phase {off}: {f}"
+    return None
+
+
+def full_set(name, bt, sp, offsets=range(4), ppms=(0, 5000, -5000), delays=(0, DELAY), arb_bits=()):
+    """The criterion set: every start phase, node clock error and loop delay; the first fault or None."""
+    for ppm in ppms:
+        for delay in delays:
+            f = case(name, bt, sp, delay=delay, node_ppm=ppm, offsets=offsets, arb_bits=arb_bits)
+            if f:
+                return f"node {ppm / 1e4:+.1f} %, delay {delay}: {f}"
+    return None
+
+
+def reduced_set(name, bt, sp):
+    return full_set(name, bt, sp, offsets=range(4), ppms=(0, 5000, -5000), delays=(DELAY,))
+
+
+def sp_of(bt, frac=SP_FRAC):
+    return round(frac * bt)
+
+
+class BadStuffNode(fx.CanNode):
+    """A node that sends its first frame without bit stuffing (a run of 6 or more equal bits: a stuff error for the
+    receivers) and gives it up after `tries` attempts without ACK; the other frames are correct."""
+
+    def __init__(self, *a, tries=2, **kw):
+        super().__init__(*a, **kw)
+        self.tries, self.bad_sent = tries, 0
+
+    def _begin(self, start, send):
+        super()._begin(start, send)
+        if send and self.bad_sent < self.tries and self.pending and self.pending[0].get("nostuff"):
+            f = dict(self.pending[0])
+            f.pop("nostuff")
+            self.stream = fx.can_bits(**f) + [1] * 13
+            self.bad_sent += 1
+            if self.bad_sent == self.tries:
+                self.pending[0] = dict(f, give_up=True)
+
+    def _bit(self, v):
+        super()._bit(v)
+        if self.state == "idle" and self.pending and self.pending[0].get("give_up") and self.results and \
+                self.results[-1] == "no ack":
+            self.pending.popleft()
+
+
+class BadCrcNode(fx.CanNode):
+    """A node whose first frame has a wrong CRC; it gives the frame up after `tries` attempts without ACK."""
+
+    def __init__(self, *a, tries=2, **kw):
+        super().__init__(*a, **kw)
+        self.tries, self.sent = tries, 0
+
+    def _begin(self, start, send):
+        super()._begin(start, send)
+        if send and self.pending and self.pending[0].get("bad_crc"):
+            self.sent += 1
+
+    def _bit(self, v):
+        super()._bit(v)
+        if self.state == "idle" and self.pending and self.pending[0].get("bad_crc") and self.sent >= self.tries and \
+                self.results and self.results[-1] == "no ack":
+            self.pending.popleft()
+
+
+def negative_controls(name, bt, sp, lines, log):
+    """(b) wrong CRC, (c) stuff error: the chip must not acknowledge and must report a CRC word that is not 0 (b) or
+    not report the frame as correct (c); the good frame after it must be received and acknowledged. Returns the
+    number of controls that behaved as stated."""
+    ok = 0
+    good = dict(ident=0x3C1, data=[0xFF, 0x00, 0x0F])
+    for what, node in (("wrong CRC", BadCrcNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
+                                                frames=[dict(ident=0x001, data=[0x80, 0x01], bad_crc=True), good],
+                                                start=400)),
+                       ("stuff error (no stuff bits in a frame with a run of 12 dominant bits)",
+                        BadStuffNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
+                                     frames=[dict(ident=0x000, data=[0x00, 0x00], nostuff=True), good], start=400))):
+        bench, m, nd = run(name, bt, sp, node=node)
+        bench.run(int(700 * bt))
+        rx = frames_of(name, bench)
+        status = [m.threads[n].status for n in range(STRUCTURES[name][1])]
+        acks, noacks = nd.results.count("ack"), nd.results.count("no ack")
+        good_seen = any(fx.can_decode(b) == fx.can_decode(fx.can_bits(**good)) and c == 0 for b, c in rx if len(b) >= 34)
+        bad_crc_words = [c for b, c in rx if len(b) >= 34 and fx.can_decode(b) != fx.can_decode(fx.can_bits(**good))]
+        passed = noacks >= 1 and acks == 1 and good_seen and all(s == 0 for s in status) and all(c != 0 for c in bad_crc_words)
+        if what == "wrong CRC":
+            passed = passed and len(bad_crc_words) >= 1
+        ok += passed
+        line = (f"{name} BT {bt} SP {sp} control {what}: node results {nd.results}, node errors {nd.errors[:2]}; chip "
+                f"frames {[(hex(fx.can_decode(b)['ident']) if len(b) >= 19 else '?', c) for b, c in rx]}; thread status "
+                f"{status}: {'as stated' if passed else 'NOT as stated'}")
+        lines.append(line)
+        log.info(line)
+    return ok
+
+
+@cocotb.test(skip=GL)
+async def test_can2_words(dut):
+    """Memory words of the three programs; each fits the program memory with the data words."""
+    for name in STRUCTURES:
+        prog = program(name, BT_STD, sp_of(BT_STD))[0]
+        dut._log.info(f"{name}: {WHAT[name]}: {prog.size} words")
+        assert prog.size <= pe_model.PROG_WORDS
+
+
+@cocotb.test(skip=GL)
+async def test_can2_sweep(dut):
+    """Smallest bit time of each structure at a 55 % sample point (steps of 4 from 240, the reduced set: 4 phases,
+    node -0.5 / 0 / +0.5 %, loop delay 11) with the fault one step below; the whole criterion set at the claimed
+    values (fw/can4.s BT 120 and 114 with the arbitration lost at each of the 12 arbitration bits; fw/can3.s at its
+    smallest passing value + 8; fw/can.s at 240); holes from 114 to 240 for fw/can4.s (2 phases, +/-0.5 %, delay
+    11); the sample point from 50 % to 85 % at BT 120 for fw/can4.s; the negative controls (wrong CRC, stuff error).
+    fw/can4.s must pass 120 and 114 with the whole set."""
+    log = dut._log
+    lines = []
+    t_start = time.perf_counter()
+    t0 = time.perf_counter()
+    case("S4", BT_STD, sp_of(BT_STD), offsets=(0,))
+    lines.append(f"one case (tx, rx, arb at one phase) of S4 at BT {BT_STD}: {time.perf_counter() - t0:.1f} s")
+    log.info(lines[-1])
+    smallest = {}
+    for name in STRUCTURES:
+        last, why = None, None
+        for bt in range(240, 59, -4):
+            sp = sp_of(bt)
+            f = reduced_set(name, bt, sp)
+            if f:
+                why = f"BT {bt} (SP {sp}): {f[:220]}"
+                break
+            last = bt
+        smallest[name] = last
+        lines.append(f"{name} ({WHAT[name]}): smallest passing bit time {last} cycles = "
+                     f"{F_MHZ * 1e3 / last if last else 0:.0f} kbit/s at 60 MHz, SP 55 %, reduced set; first failure {why}")
+        log.info(lines[-1])
+    lines.append(f"sweep done after {time.perf_counter() - t_start:.0f} s")
+    # The whole set at the claimed values.
+    claims = [("S0", 240), ("S4", BT_STD), ("S4", BT_MARGIN)]
+    if smallest["S3"] is not None:
+        claims.append(("S3", smallest["S3"] + 8))
+    full = {}
+    for name, bt in claims:
+        sp = sp_of(bt)
+        f = full_set(name, bt, sp, arb_bits=range(12) if name == "S4" else ())
+        full[(name, bt)] = f
+        lines.append(f"{name} BT {bt} SP {sp} ({F_MHZ * 1e3 / bt:.0f} kbit/s): whole set (4 phases, node -0.5/0/+0.5 %, "
+                     f"delay 0 and {DELAY}{', arbitration lost at each of the 12 arbitration bits' if name == 'S4' else ''}): "
+                     f"{'correct' if f is None else 'FAULT ' + f[:220]}")
+        log.info(lines[-1])
+    holes = []
+    for bt in range(BT_MARGIN, 241, 4):
+        f = full_set("S4", bt, sp_of(bt), offsets=(0, 2), ppms=(5000, -5000), delays=(DELAY,))
+        if f:
+            holes.append((bt, f[:120]))
+    lines.append(f"S4 bit times {BT_MARGIN} to 240 (2 phases, +/-0.5 %, delay {DELAY}): {'no hole' if not holes else holes}")
+    log.info(lines[-1])
+    sps = []
+    for pct in range(50, 90, 5):
+        sp = round(pct * BT_STD / 100)
+        f = reduced_set("S4", BT_STD, sp)
+        sps.append((pct, sp, "correct" if f is None else f[:160]))
+    lines.append(f"S4 BT {BT_STD}, sample point sweep (reduced set): " + "; ".join(f"{p} % (SP {s}): {r}" for p, s, r in sps))
+    log.info(lines[-1])
+    n_ok = negative_controls("S4", BT_STD, sp_of(BT_STD), lines, log)
+    lines.append(f"total {time.perf_counter() - t_start:.0f} s")
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    with open(os.path.join(ROOT, "build", "can2_sweep.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    assert full[("S4", BT_STD)] is None and full[("S4", BT_MARGIN)] is None, full
+    assert not holes, holes
+    assert n_ok == 2
+
+
+# ----- RTL -----
+
+
+async def rtl_case(dut, name, bt, sp, parts=("tx", "rx", "arb"), arb_bits=()):
+    """The parts of a case on the chip at 60 MHz, node +0.5 % (tx, arb) or -0.5 % (rx), loop delay 11, in lockstep
+    with the reference model."""
+    log = dut._log
+    prog, pcs, go = program(name, bt, sp)
+    kw = dict(start_pc=pcs, run=go, owner=ff.owners(STRUCTURES[name][2]), od=fx.od((fx.P_TXA, fx.P_TXB)))
+
+    def bench_for(node, label):
+        return rf.RtlBench(dut, prog.words, inputs=fx.CanBus([node], DELAY), label=label, **kw)
+
+    rate = F_MHZ * 1e3 / bt
+    if "tx" in parts:
+        label = f"rtl {name} {rate:.0f} kbit/s BT {bt} SP {sp}, chip to node +0.5 %, delay {DELAY}"
+        node = node_for(bt, 5000, None, (), 0)
+        bench = bench_for(node, label)
+        await bench.run(rf.HOST_START)
+        sent = await rf.can_send_all(bench, fx.CAN_FRAMES, bt)
+        await bench.run(int(20 * bt))
+        await bench.collect(STRUCTURES[name][4], len(fx.CAN_FRAMES))
+        f = fault(name, bench, bench.m, node, sent, fx.CAN_FRAMES)
+        assert f is None, f"{label}: {f}; {bench.diag()}"
+        await bench.finish(log)
+        log.info(f"{label}: correct")
+    if "rx" in parts:
+        label = f"rtl {name} {rate:.0f} kbit/s BT {bt} SP {sp}, node -0.5 % to chip, delay {DELAY}"
+        node = node_for(bt, -5000, None, fx.NODE_FRAMES, rf.HOST_START)
+        bench = bench_for(node, label)
+        await bench.run(rf.HOST_START + int(300 * bt))
+        await bench.collect(STRUCTURES[name][4], len(fx.NODE_FRAMES))
+        f = fault(name, bench, bench.m, node, node_frames=fx.NODE_FRAMES)
+        assert f is None, f"{label}: {f}; {bench.diag()}"
+        await bench.finish(log)
+        log.info(f"{label}: correct")
+    arbs = []
+    if "arb" in parts:
+        arbs.append(("last identifier bit", [dict(ident=0x700, data=[0x11]), dict(ident=0x3C1, data=[0x44])],
+                     [dict(ident=0x3C2, data=[0x22, 0x33])]))
+    for k in arb_bits:
+        node_f, chip_f = arb_frames(k)
+        arbs.append((f"identifier bit {k}" if k < 11 else "RTR bit", node_f, chip_f))
+    for what, node_f, chip_f in arbs:
+        label = f"rtl {name} {rate:.0f} kbit/s BT {bt} SP {sp}, arbitration lost at the {what}, node +0.5 %, delay {DELAY}"
+        node = node_for(bt, 5000, None, node_f, rf.HOST_START)
+        bench = bench_for(node, label)
+        await bench.run(rf.HOST_START + int(30 * bt))
+        sent = await rf.can_send_all(bench, chip_f, bt)
+        await bench.run(int(20 * bt))
+        await bench.collect(STRUCTURES[name][4], len(node_f) + len(chip_f))
+        f = fault(name, bench, bench.m, node, sent, chip_f, node_f, expect_lost=1)
+        assert f is None, f"{label}: {f}; {bench.diag()}"
+        await bench.finish(log)
+        log.info(f"{label}: correct")
+
+
+@cocotb.test()
+async def test_can4_rtl(dut):
+    """fw/can4.s (4 threads) on the chip at 500 kbit/s (BT 120, SP 55 %): the three parts, and the arbitration lost
+    at identifier bit 0 and at the RTR bit."""
+    rf.start_clock(dut)
+    await rtl_case(dut, "S4", BT_STD, sp_of(BT_STD), arb_bits=(0, 11))
+
+
+@cocotb.test(skip=GL)
+async def test_can4_rtl_margin(dut):
+    """fw/can4.s on the chip at BT 114 (526 kbit/s, 5 % under the standard bit time): the three parts."""
+    rf.start_clock(dut)
+    await rtl_case(dut, "S4", BT_MARGIN, sp_of(BT_MARGIN))
+
+
+BT_RATED_S3 = 168  # rated bit time of fw/can3.s: the smallest passing value of the sweep + 8 (the sweep log)
+
+
+@cocotb.test()
+async def test_can3_rtl(dut):
+    """fw/can3.s (3 threads) on the chip at its rated bit time: the three parts."""
+    rf.start_clock(dut)
+    await rtl_case(dut, "S3", BT_RATED_S3, sp_of(BT_RATED_S3))

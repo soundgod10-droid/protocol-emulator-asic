@@ -14,7 +14,10 @@
 ;   strobe), LAST = uio[6] (thread 2 to thread 3: 1 with the last CRC bit). These five pins must not be
 ;   loaded or driven on the board.
 ;   Thread 0: as fw/can.s (bus idle for 11 bit times, the host's stuffed stream, arbitration loss in
-;   the first 16 bits, the bus levels of the last word or 0xFFFF).
+;   the first 15 bits, the bus levels of the last word or 0xFFFF), with one change: the next stream
+;   word is fetched before the sample of a word's last bit, so that the first OUT of the next word is
+;   5 slots after that sample and not 13 (fw/can.s needs BT >= SP + 72 cycles on that path: 160 at a
+;   55 % sample point, measured in test/test_can2.py).
 ;   Thread 1 synchronizes on each SOF edge (hard synchronization) and on each recessive-to-dominant
 ;   edge up to SP - 20 cycles into a bit (resynchronization), samples the bus at the sample point SP,
 ;   and gives the sampled bit to thread 2 16 cycles after the sample point (RAW = the bit, RAWS

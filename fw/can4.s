@@ -147,9 +147,9 @@ rsy:    TADD    SP - 23         ; synchronized: T = edge - 3 + SP - 20 (TADD can
 rs:     XORI    r1, 1           ; the RAWS level of this bit (a free slot before the sample)
         TADD    20              ; T = sample point
         SAMPLE  RX, r0<<
-        TADD    16              ; hand-over time SP + 16: the two OUTs below need a lead of 4
-        OUT     RAW, r0         ; bit 0 of r0: the sampled bit
-        OUT     RAWS, r1        ; same time: thread 2 reads RAW 5 to 8 cycles after the RAWS edge
+        TADD    16              ; hand-over: RAW at SP + 16, RAWS at SP + 20. The SAMPLE completes in the
+        OUT     RAW, r0         ; first slot after SP (docs/isa.md 3.2), so the OUTs are issued 9 to 12 and
+        OUT     RAWS, r1, 4     ; 13 to 16 cycles after SP: each needs its own time for a lead of 4
         TADD    BT - SP - 16    ; T = start of the next bit
         ANDI    r0, 0xFF
         CMPI    r0, 0xFF

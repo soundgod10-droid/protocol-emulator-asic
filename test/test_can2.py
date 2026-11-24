@@ -377,11 +377,10 @@ async def test_can2_sweep(dut):
         sps.append((pct, sp, "correct" if f is None else f[:160]))
     lines.append(f"S4 BT {BT_STD}, sample point sweep (reduced set): " + "; ".join(f"{p} % (SP {s}): {r}" for p, s, r in sps))
     log.info(lines[-1])
+    save()
     n_ok = negative_controls("S4", BT_STD, sp_of(BT_STD), lines, log)
     lines.append(f"total {time.perf_counter() - t_start:.0f} s")
-    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
-    with open(os.path.join(ROOT, "build", "can2_sweep.txt"), "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+    save()
     assert full[("S4", BT_STD)] is None and full[("S4", BT_MARGIN)] is None, full
     assert not holes, holes
     assert n_ok == 2

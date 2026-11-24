@@ -165,7 +165,7 @@ q3:     ROR     r0, 15          ; the history back
         BEQ     rbs             ; 5 equal bits: the next bit is a stuff bit
         CMPI    r3, 0x1F
         BEQ     rbs
-        JMP     rb
+        JMP     r2b
 rbs:    WAIT    RAWS, ANY, r3, TO, CT ; a stuff bit: into the history only
         BEC     r2q
         IOR     r3, PINS

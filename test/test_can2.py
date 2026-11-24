@@ -274,15 +274,18 @@ def negative_controls(name, bt, sp, lines, log):
     number of controls that behaved as stated."""
     ok = 0
     good = dict(ident=0x3C1, data=[0xFF, 0x00, 0x0F])
-    for what, node in (("wrong CRC", BadCrcNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
-                                                frames=[dict(ident=0x001, data=[0x80, 0x01], bad_crc=True), good],
+    for what, node in (("wrong CRC", FaultyNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
+                                                frames=[dict(ident=0x001, data=[0x80, 0x01], fault="crc"), good],
                                                 start=400)),
                        ("stuff error (no stuff bits in a frame with a run of 12 dominant bits)",
-                        BadStuffNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
-                                     frames=[dict(ident=0x000, data=[0x00, 0x00], nostuff=True), good], start=400))):
+                        FaultyNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
+                                   frames=[dict(ident=0x000, data=[0x00, 0x00], fault="stuff"), good], start=400))):
         bench, m, nd = run(name, bt, sp, node=node)
         bench.run(int(700 * bt))
-        rx = frames_of(name, bench)
+        try:
+            rx = frames_of(name, bench)
+        except IndexError:  # the words of a misread frame need not parse; the good frame after it must still be there
+            rx = []
         status = [m.threads[n].status for n in range(STRUCTURES[name][1])]
         acks, noacks = nd.results.count("ack"), nd.results.count("no ack")
         good_seen = any(fx.can_decode(b) == fx.can_decode(fx.can_bits(**good)) and c == 0 for b, c in rx if len(b) >= 34)

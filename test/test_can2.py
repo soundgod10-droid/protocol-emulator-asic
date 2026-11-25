@@ -46,7 +46,7 @@ import test_rtl_fw as rf  # noqa: E402
 GL = os.environ.get("GATES") == "yes"
 F_MHZ = 60
 DELAY = 11  # transceiver loop delay in cycles: 183 ns at 60 MHz, above the 175 ns maximum of the TCAN1042-Q1
-P_RAW, P_RAWS, P_BITS, P_BIT, P_LAST = 0, 1, 2, 3, 6  # channel pins between the threads (fw/can4.s)
+P_RAW, P_RAWS, P_BITS, P_BIT, P_LAST, P_TXING = 0, 1, 2, 3, 6, 7  # channel pins between the threads (fw/can4.s)
 BT_STD = 120  # 500 kbit/s at 60 MHz
 BT_MARGIN = 114  # 5 % under the standard bit time
 SP_FRAC = 0.55

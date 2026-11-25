@@ -254,13 +254,24 @@ lastf:  TADD    36              ; the last CRC bit: LAST at T + 36 is seen throu
         OUT     LAST, 1         ; at T + 44, before thread 3 reads it (T + 48 at the earliest); the strobe at T + 40
         OUT     BIT, r3, 4
         OUT     BITS, r1, 4     ; level 0: the frame leaves the strobe at 0
-        SHL     r2, 1
+        SHL     r0, 1           ; the history with the last CRC bit: 5 equal bits at the end of the CRC sequence
+        OR      r0, r3          ; mean a stuff bit before the CRC delimiter (Part A page 22: stuffing covers SOF
+        MOV     r1, r0          ; to the CRC sequence), so the ACK slot is one bit later
+        ADDI    r1, 1
+        ANDI    r1, 0x1F
+        CMPI    r1, 2           ; C = 0: 5 equal bits
+        TADD    40              ; T + 76: BIT becomes the flag for thread 3's second read (at T + 96 or later)
+        BCS     lnst
+        OUT     BIT, 1          ; a stuff bit follows
+        JMP     lfw
+lnst:   OUT     BIT, 0
+lfw:    SHL     r2, 1
         OR      r2, r3
         BCC     lf1
         PUSH.NB r2
         LDI     r2, 1
 lf1:    PUSH.NB r2              ; the last destuffed bits under the mark
-        TADD    100
+        TADD    60              ; T + 136
         OUT     LAST, 0         ; cleared after thread 3 has read it, long before the next frame
         JMP     r2q
 rc2:    TADD    40

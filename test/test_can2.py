@@ -590,6 +590,74 @@ async def test_can2_first_late(dut):
         f.write("\n".join(lines) + "\n")
 
 
+def idle_sof(name, bt, sp, runs, e, e0=800):
+    """Thread 0 with a frame to send, and RX driven by the test instead of a bus: recessive, a fall at e0, then an
+    edge at the end of each run of `runs` bit times (every edge after the first is e cycles late against the bit
+    grid of the first: another device's clock error or transceiver delay), then recessive for good, as after an
+    EOF. Returns (cycle of the first TXA fall after the last edge or None, cycle of the last edge, thread 0 status).
+    The transmitter must start its frame 11 bit times after the last edge (Part A page 19: intermission after the
+    EOF; the trace in the stage record shows exactly 11 BT at the pin)."""
+    prog, pcs, go = program(name, bt, sp)
+    m = pe_model.PeModel(prog.words, start_pc=pcs, run=go, owner=ff.owners(STRUCTURES[name][2]),
+                         open_drain=fx.od((fx.P_TXA, fx.P_TXB)))
+    edges, t = [e0], e0
+    for r in runs:
+        t += r * bt
+        edges.append(t + e)
+
+    def rx(c, uo, uio, oe):
+        return (1 - (bisect.bisect_right(edges, c) & 1)) << fx.UI_CRX, 0
+
+    bench = ff.Bench(m, inputs=rx)
+    bench.watch("txa", lambda uo, uio, oe: fx.level(uio, oe, fx.P_TXA))
+    bench.send(0, *fx.can_tx_words(dict(ident=0x555, data=[0x11]))[0])
+    bench.run(edges[-1] + 13 * bt)
+    falls = [c for c, v in bench.changes("txa") if v == 0 and c > e0]
+    return (falls[0] if falls else None), edges[-1], m.threads[0].status
+
+
+@cocotb.test(skip=GL)
+async def test_can2_idle(dut):
+    """The transmitter's bus-idle detection of each program against edge patterns: runs of 1 to 5 bit times (two
+    runs, then a last run of 1 or 5) with the later edges 0 to BT - 1 cycles (steps of 3) late against the first
+    edge's bit grid. The SOF must come 11 bit times after the last edge: earlier is a false idle (the chip would
+    transmit inside another node's frame), later than 1 cycle is recorded too. Table in build/can2_idle.txt."""
+    log = dut._log
+    lines, faults = [], 0
+    for name, bt in (("S4", BT_STD), ("S4", BT_MARGIN), ("S3", BT_RATED_S3), ("S0", 240)):
+        sp = sp_of(bt)
+        early, late, total, examples, per_pattern = 0, 0, 0, [], {}
+        for r1 in range(1, 6):
+            for r2 in range(1, 6):
+                for r3 in (1, 5):
+                    for e in range(0, bt, 3):
+                        sof, last, status = idle_sof(name, bt, sp, (r1, r2, r3), e)
+                        total += 1
+                        want = last + 11 * bt
+                        if sof is None or status:
+                            d = f"no SOF, status {status}"
+                        elif sof < want - 1:
+                            early += 1
+                            per_pattern[(r1, r2, r3)] = per_pattern.get((r1, r2, r3), 0) + 1
+                            d = f"SOF {(want - sof) / bt:.2f} bit times early ({sof - 800 - e} cycles after the first fall)"
+                        elif sof > want + 1:
+                            late += 1
+                            d = f"SOF {sof - want} cycles late"
+                        else:
+                            continue
+                        if len(examples) < 8:
+                            examples.append(f"runs {(r1, r2, r3)}, e {e}: {d}")
+        faults += early + late
+        lines.append(f"{name} BT {bt}: {total} patterns, {early} false idles (SOF before 11 bit times after the last edge), "
+                     f"{late} late; patterns with false idles (runs: count) "
+                     f"{sorted(per_pattern.items(), key=lambda kv: -kv[1])[:12]}; examples {examples}")
+        log.info(lines[-1])
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    with open(os.path.join(ROOT, "build", "can2_idle.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    assert faults == 0, lines
+
+
 # ----- RTL -----
 
 

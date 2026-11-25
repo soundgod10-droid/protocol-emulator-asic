@@ -660,18 +660,17 @@ module pe_slu #(
         crc_a_byte <= 1'b0;
         crc_b_byte <= 1'b0;
         fld        <= 8'd0;
+        fld_act    <= 1'b0;
         fld_zb     <= 1'b0;
-        fld_v      <= 1'b0;
+        fld_len    <= 10'h3FF;
       end
-      // Length field: its bits in order, the zero bit, and the frame length at the field's last bit (a zero bit
-      // that comes after the field sets the base length when it is 1).
-      if (fld_bit)  fld    <= fld_full;
-      if (fld_zbit) fld_zb <= r_data;
+      // Length field: its bits in order, the zero bit, and the frame length at the field's last bit.
+      if (fld_bit)   fld     <= fld_full;
+      if (fld_first) fld_act <= 1'b1;
+      if (fld_zbit)  fld_zb  <= r_data;
       if (fld_end) begin
         fld_len <= fld_new;
-        fld_v   <= 1'b1;
-      end else if (fld_zbit && r_data && fld_v) begin
-        fld_len <= c_ext4[9:0];
+        fld_act <= 1'b0;
       end
       if (r_stuff_drop) begin
         rx_run     <= m_ones ? 3'd0 : 3'd1;

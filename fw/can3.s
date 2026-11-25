@@ -212,7 +212,7 @@ lq3:    MOV     r1, r1
         LD      r3, TXING
         MOV     r3, r3
         BNE     lna             ; thread 0 sends this frame
-        TADD    BT + BT - SP - 19 ; T = start of the ACK slot (this edge is SP + 19 cycles into the last CRC bit)
+        TADD    BT + BT - SP - 23 ; T = start of the ACK slot (this RAWS edge is SP + 23 cycles into the last CRC bit)
         OUT     TXB, 0          ; ACK slot
         TADD    BT
         OUT     TXB, 1          ; released at the ACK delimiter

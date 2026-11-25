@@ -396,9 +396,13 @@ async def scenario(dut, chip_frames, node_frames, delay, ppm, node_start=None, b
     cfg = dict(CAN_CFG)
     if not monitor:
         cfg[EXT1] &= ~1
+    if hw_len:
+        cfg.update(HWLEN_CFG)
+    if cfg_extra:
+        cfg.update(cfg_extra)
     await s.cfg(cfg)
     await s.wr(P_EVMASK, EVENTS)
-    th = Thread(dut, s, bus, slot, ack=ack)
+    th = Thread(dut, s, bus, slot, ack=ack, hw_len=hw_len)
     if watch is not None:
         cocotb.start_soon(watch(th, bus))
     total_bits = sum(len(stream_of(f)[0]) + 3 for f in list(chip_frames) + list(node_frames)) + 60

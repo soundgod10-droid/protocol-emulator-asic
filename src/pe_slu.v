@@ -148,15 +148,16 @@ module pe_slu #(
   // 23 EXT2 [2:0] stuff run at the start of a frame: the start pattern's last bits that count in the first run of
   //         the destuffer (CAN's SOF is its start pattern and is the first bit of the first run: 1; 0 keeps the
   //         USB behaviour, which starts the count at the first bit after the SYNC)
-  // 24 EXT3 [5:0] position of a length field in data bits after the start pattern, [8:6] its width - 1 (the first
-  //         bit on the line is the most significant), [11:9] shift (the field counts 2^shift data bits per unit),
-  //         [12] end of frame by this field on, [13] saturate the field at 2^(width - 1), [14] zero bit on: a 1 at
-  //         data bit EXT4[15:10] gives the base length alone
-  // 25 EXT4 [9:0] base length in data bits, [15:10] position of the zero bit. Once the field is received the frame
-  //         ends after base + (field << shift) data bits (at most 1,023), before that after EXT0's length. The shape
-  //         of every "length from a header field" rule, no protocol constant in it (CAN: base 33, field at 14,
+  //         [8:3] position of the zero bit of the length field (data bits after the start pattern), [9] zero bit on
+  //         (a 1 there gives the base length EXT0[9:0] alone), [10] end of frame by a length field on, [11] saturate
+  //         the field at 2^(width - 1)
+  // 24 EXT3 [5:0] position of the length field in data bits after the start pattern, [8:6] its width - 1 (the first
+  //         bit on the line is the most significant), [11:9] shift (the field counts 2^shift data bits per unit).
+  //         With EXT2[10] the frame is open until the field is received, then it ends after EXT0[9:0] +
+  //         (field << shift) data bits (at most 1,023); the zero bit must come before the field's last bit. The
+  //         shape of every "length from a header field" rule, no protocol constant in it (CAN: base 33, field at 14,
   //         width 4, shift 3, saturation 8, zero bit RTR at 11; a frame length field or a word count of any header)
-  reg [15:0] c_ext0, c_ext1, c_ext2, c_ext3, c_ext4;
+  reg [15:0] c_ext0, c_ext1, c_ext2, c_ext3;
   reg [4:0]  cfg_adr;
 
   localparam C_NRZ = 2'd0, C_NRZI = 2'd1, C_MAN = 2'd2, C_CLK = 2'd3;

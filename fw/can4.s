@@ -48,8 +48,9 @@
 ;   instructions between two WAITs needs a period of at least 4 n + 9 cycles (the next WAIT must be
 ;   issued in a slot before the next edge cycle; measured in test/test_spi_tgt2.py and here): thread 2
 ;   has n = 23 at the bit after the DLC, thread 3 n = 17 per bit, and the ACK OUT of thread 3 executes
-;   SP + 147 to 150 cycles into the last CRC bit for an event at its start + 2 BT (lead 2 BT - SP - 150,
-;   at least 4). The cost: all four threads and six uio pins. fw/can3.s is the same with one receive thread after the sampler (3 threads); the
+;   SP + 143 to 146 cycles into the last CRC bit for an event at its start + 2 BT (lead 2 BT - SP - 146,
+;   at least 4; one bit later when a stuff bit follows the CRC sequence, which thread 2 flags on BIT
+;   after the strobe). The cost: all four threads and six uio pins. fw/can3.s is the same with one receive thread after the sampler (3 threads); the
 ;   measured limits of fw/can.s, fw/can3.s and this file are in test/test_can2.py.
 ;
 ; Host words to thread 0, and the word from thread 0 for each frame: as fw/can.s.

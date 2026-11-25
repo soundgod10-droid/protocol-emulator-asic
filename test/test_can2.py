@@ -551,7 +551,7 @@ async def test_can2_trace(dut):
         sp = sp_of(bt)
         node_f, chip_f = arb_frames(k)
         lines.append(trace("S4", bt, sp, node_for(bt, 0, None, node_f, 400), chip_frames=chip_f,
-                           lead_cycles=400 + 30 * bt, tail_cycles=20 * bt, delay=delay))
+                           lead_cycles=400 + 30 * bt, tail_cycles=20 * bt, delay=delay, windows=((bt * 85, bt * 117),)))
     for line in lines:
         dut._log.info(line[:2000])
     os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)

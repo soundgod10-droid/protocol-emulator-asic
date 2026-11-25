@@ -354,6 +354,8 @@ async def test_can2_sweep(dut):
     claims = [("S0", 240), ("S4", BT_STD), ("S4", BT_MARGIN)]
     if smallest["S3"] is not None:
         claims.append(("S3", smallest["S3"] + 8))
+    if smallest["S4"] is not None and smallest["S4"] < BT_MARGIN:
+        claims.append(("S4", smallest["S4"]))  # information: the whole set at the smallest passing value
     full = {}
     for name, bt in claims:
         sp = sp_of(bt)

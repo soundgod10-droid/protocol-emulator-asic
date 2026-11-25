@@ -265,13 +265,15 @@ class Thread:
                 self.ev("ARBLOST")
                 self.sending, self.own, tx_at, feed = None, False, None, []
                 await self.iow(P_TXCTRL, 1 << 10)                # flush the words of the lost frame (the ACK frame would send them)
-                await self.set_len(1023)
+                if not self.hw_len:
+                    await self.set_len(1023)
                 length_known, L = False, None
                 for k in range(len(words)):                      # the winner's words received so far
                     L = await self.length_from_words(words[:k + 1])
                 if L is not None:
-                    await self.set_len(L)
-                    length_known, len_done = True, self.now()
+                    if not self.hw_len:
+                        await self.set_len(L)
+                    length_known, len_done = True, (None if self.hw_len else self.now())
                     self.ev("LEN", L)
             if st & F_BITERR:
                 await self.iow(P_STATUS, F_BITERR)

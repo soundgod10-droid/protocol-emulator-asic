@@ -603,10 +603,10 @@ async def rtl_case(dut, name, bt, sp, parts=("tx", "rx", "arb"), arb_bits=()):
         node = node_for(bt, 5000, None, (), 0)
         bench = bench_for(node, label)
         await bench.run(rf.HOST_START)
-        sent = await rf.can_send_all(bench, fx.CAN_FRAMES, bt)
+        sent = await rf.can_send_all(bench, CHIP_FRAMES, bt)
         await bench.run(int(20 * bt))
-        await bench.collect(STRUCTURES[name][4], len(fx.CAN_FRAMES))
-        f = fault(name, bench, bench.m, node, sent, fx.CAN_FRAMES)
+        await bench.collect(STRUCTURES[name][4], len(CHIP_FRAMES))
+        f = fault(name, bench, bench.m, node, sent, CHIP_FRAMES)
         assert f is None, f"{label}: {f}; {bench.diag()}"
         await bench.finish(log)
         log.info(f"{label}: correct")

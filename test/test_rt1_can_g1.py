@@ -662,3 +662,58 @@ async def test_rt1_can_g1_wave(dut):
     else:
         log.info(f"wave window: no SOF found after the TXTIME write; marks {marks}; result {f}")
     assert f is None and pk.hits == [0], f
+
+
+@cocotb.test(skip=GL)
+async def test_rt1_can_g1_hwlen(dut):
+    """The frame length from the DLC field in the unit (EXT3, EXT4: field at data bit 14, width 4, x 8, saturated at
+    8, zero bit RTR at data bit 11, base 33): the 4 scenarios of test_rt1_can_g1_1m, a remote frame from the node,
+    and the arbitration case, with the thread writing no length (EXT0 stays open). Controls: the field one bit off
+    (position 15) gives no frame with a correct CRC; with the zero bit off the node's remote frame is not
+    acknowledged (the unit waits for 32 data bits that do not come)."""
+    await slu_reset(dut)
+    log = FileLog(dut._log, "test_rt1_can_g1_hwlen")
+    lines = []
+    for ppm in (-5000, 5000):
+        for delay in (10, 14):
+            th, node, bus, _ = await scenario(dut, CHIP_FRAMES, NODE_FRAMES, delay, ppm, hw_len=True)
+            f = fault(th, node, CHIP_FRAMES, NODE_FRAMES, expect_lost=0)
+            lines.append(f"hwlen 1 Mbit/s node {ppm:+d} ppm delay {delay}: {'PASS' if f is None else 'FAIL: ' + f}; "
+                         f"{summary(th)}; length writes by the thread: none (hw_len)")
+            log.info(lines[-1])
+            if f is not None:
+                log.info(timeline(th, node, bus))
+            assert f is None, lines[-1]
+            await slu_reset_again(dut)
+    nf_rtr = [dict(ident=0x555, data=[], rtr=True, dlc=4), dict(ident=0x0A5, data=[])]
+    th, node, bus, _ = await scenario(dut, [], nf_rtr, 14, 0, node_start=0, hw_len=True)
+    f = fault(th, node, [], nf_rtr)
+    lines.append(f"hwlen remote frame from the node (RTR, DLC 4) and a DLC 0 frame: {'PASS' if f is None else 'FAIL: ' + f}; "
+                 f"frames {[(x['nbits'], x['crc_ok'], x['acked']) for x in th.rx_frames]}")
+    log.info(lines[-1])
+    assert f is None, lines[-1]
+    await slu_reset_again(dut)
+    cf = [dict(ident=0x7F0, data=[0x22, 0x33])]
+    nf = [dict(ident=0x100, data=[0x11]), dict(ident=0x3C1, data=[0x44])]
+    th, node, bus, pk = await scenario(dut, cf, nf, 14, 0, node_start=0, peek=True, hw_len=True)
+    f = fault(th, node, cf, nf, expect_lost=1)
+    lines.append(f"hwlen arbitration: {'PASS' if f is None else 'FAIL: ' + f}; lost at data bits {pk.hits}; {summary(th)}")
+    log.info(lines[-1])
+    assert f is None and pk.hits == [0], lines[-1]
+    await slu_reset_again(dut)
+    th, node, bus, _ = await scenario(dut, [], NODE_FRAMES, 14, 0, node_start=0, hw_len=True,
+                                      cfg_extra={EXT3: HWLEN_CFG[EXT3] + 1})
+    ok = [x for x in th.rx_frames if x["crc_ok"]]
+    lines.append(f"control field at bit 15: frames with CRC ok {len(ok)} of {len(th.rx_frames)}; node results {list(node.results)}")
+    log.info(lines[-1])
+    assert not ok, lines[-1]
+    await slu_reset_again(dut)
+    th, node, bus, _ = await scenario(dut, [], nf_rtr[:1], 14, 0, node_start=0, hw_len=True,
+                                      cfg_extra={EXT3: HWLEN_CFG[EXT3] & ~(1 << 14)})
+    f = fault(th, node, [], nf_rtr[:1])
+    lines.append(f"control zero bit off, remote frame: {'FAIL as required: ' + f if f else 'PASS (not expected)'}; "
+                 f"node results {list(node.results)}")
+    log.info(lines[-1])
+    assert f is not None and "ack" not in node.results, lines[-1]
+    for line in lines:
+        log.info(line)

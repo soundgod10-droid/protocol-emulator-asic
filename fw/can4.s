@@ -295,7 +295,8 @@ rh2:    SHL     r0, 1
 
 ; ----- thread 3: CRC-15 and ACK. r0 three bit times (the frame-end timeout), r1 CRC_RG(14:0) in bits
 ; 15 to 1, r2 the pins of the bit (BIT, LAST, TXING), r3 temporary. 17 slots per bit; the ACK OUT is the
-; 20th slot after the strobe of the last CRC bit (SP + 147 to 150 cycles into that bit).
+; 19th instruction after the WAIT on the strobe of the last CRC bit completes (SP + 143 to 146 cycles into
+; that bit; the CRC step of a matching frame never takes the xor path at the last bit).
 rx3:    TNOW    8
         OUT     TXB, 1          ; released
         LDI     r0, BT

@@ -5,14 +5,17 @@
 ; What it does:
 ;   Pins: CAN_RX = ui_in[4] (from the RXD output of a CAN transceiver, the bus level). TXA = uio[4]
 ;   (thread 0) and TXB = uio[5] (thread 3), both open drain, wired together to the TXD input of the
-;   transceiver with a pull-up resistor (wired AND), as fw/can.s. Five more uio pins are channels
-;   between the threads: each is an output of one thread that the next thread reads back through its
+;   transceiver with a pull-up resistor (wired AND), as fw/can.s. Six more uio pins are channels
+;   between the threads: each is an output of one thread that another thread reads back through its
 ;   input synchronizer (a uio pin with OE = 1 reads its own value, docs/isa.md 5.1), so an OUT in one
 ;   thread is an edge that a WAIT in the other thread sees 3 cycles later, at the time the writer set.
 ;   RAW = uio[0] and RAWS = uio[1] (thread 1 to thread 2: the sampled bus bit, and a level that changes
 ;   at each sample), BIT = uio[3] and BITS = uio[2] (thread 2 to thread 3: each destuffed bit and its
-;   strobe), LAST = uio[6] (thread 2 to thread 3: 1 with the last CRC bit). These five pins must not be
-;   loaded or driven on the board.
+;   strobe; the strobe level is the bit count's parity, so the SOF strobe is a rise from the level 0 that
+;   thread 2 drives at each frame start and that a frame's last CRC bit leaves), LAST = uio[6] (thread 2
+;   to thread 3: 1 with the last CRC bit), TXING = uio[7] (thread 0 to thread 3: 1 while thread 0 sends,
+;   so that thread 3 does not acknowledge the chip's own frame). These six pins must not be loaded or
+;   driven on the board.
 ;   Thread 0: as fw/can.s (bus idle for 11 bit times, the host's stuffed stream, arbitration loss in
 ;   the first 15 bits, the bus levels of the last word or 0xFFFF), with one change: the next stream
 ;   word is fetched before the sample of a word's last bit, so that the first OUT of the next word is

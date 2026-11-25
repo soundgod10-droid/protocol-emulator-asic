@@ -709,7 +709,7 @@ async def test_rt1_can_g1_hwlen(dut):
     assert not ok, lines[-1]
     await slu_reset_again(dut)
     th, node, bus, _ = await scenario(dut, [], nf_rtr[:1], 14, 0, node_start=0, hw_len=True,
-                                      cfg_extra={EXT3: HWLEN_CFG[EXT3] & ~(1 << 14)})
+                                      cfg_extra={EXT2: HWLEN_CFG[EXT2] & ~(1 << 9)})
     f = fault(th, node, [], nf_rtr[:1])
     lines.append(f"control zero bit off, remote frame: {'FAIL as required: ' + f if f else 'PASS (not expected)'}; "
                  f"node results {list(node.results)}")

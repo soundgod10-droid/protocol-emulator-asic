@@ -127,12 +127,10 @@ tb3:    SAMPLE  RX, r1<<
         JMP     tb
 tlast:  SAMPLE  RX, r1<<        ; the last bit of the frame (no word left)
         TADD    BT - SP
-tend:   PUSH    r1              ; bus levels of the last word
-        LDI     r3, 0
-        ST      r3, TXING
+tend:   OUT     TXING, 0        ; T = the start of the next bit (lead BT - SP - 12)
+        PUSH    r1              ; bus levels of the last word
         JMP     tidle
-lost:   LDI     r3, 0
-        ST      r3, TXING
+lost:   OUT     TXING, 0        ; T = the start of the next bit; issued SP + 25 to 28 cycles into this bit
         LD      r3, TN          ; take the rest of the frame
 dl:     ADDI    r3, -1
         BMI     dd

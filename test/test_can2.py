@@ -526,7 +526,7 @@ def trace(name, bt, sp, node, chip_frames=(), lead_cycles=0, tail_cycles=0, dela
     changes = [(c, f"{lab} {v}") for lab in labels.values() for c, v in bench.changes(lab)]
     bus = [(c, f"bus {v}") for c, v in bench.inputs.changes]
     allev = sorted(events + changes + bus)
-    starts = [c for c, e in events if e.startswith("node frame begins")]
+    starts = [c for c, e in events if e.startswith("node frame begins")] + [c for c, e in changes if e == "TXING 1"]
     errs = [c for c, e in events if e.startswith("node error")]
     windows = list(windows) + [(c - 3 * bt, c + 2 * bt) for c in starts] + [(c - 3 * bt, c + bt) for c in errs]
     n = STRUCTURES[name][1]

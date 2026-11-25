@@ -47,6 +47,11 @@ MODE_RX = mode(0, rx=1, stuff=1, ones=0, k=5, eop_len=1, tsel=0)
 MODE_RXOFF = mode(0, rx=0, stuff=1, ones=0, k=5, eop_len=1, tsel=0)
 SLOT = 4
 LEN_TABLE = {0: 0, 1: 16, 2: 8, 3: 24}  # data bits for (DLC0 << 1 | DLC1) of word 1: 8 x (2 DLC1 + DLC0)
+EXT3, EXT4 = 24, 25
+# End of frame by the DLC field in the unit (EXT3, EXT4): field at data bit 14, width 4, x 8, saturated at 8, zero
+# bit RTR at data bit 11; base 33 (identifier to the last CRC bit of a frame without data). The thread then writes
+# no length.
+HWLEN_CFG = {EXT3: 14 | (3 << 6) | (3 << 9) | (1 << 12) | (1 << 13) | (1 << 14), EXT4: 33 | (11 << 10)}
 
 CAN_CFG = {
     1: BT,                                            # TXPER: one bit

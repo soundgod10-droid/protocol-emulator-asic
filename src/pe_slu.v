@@ -308,7 +308,7 @@ module pe_slu #(
     endcase
   endfunction
   wire [7:0]  fld_thr  = f_pow2(c_ext3[8:6]);
-  wire [7:0]  fld_sat  = (c_ext3[13] && (fld_full > fld_thr)) ? fld_thr : fld_full;
+  wire [7:0]  fld_sat  = (c_ext2[11] && (fld_full > fld_thr)) ? fld_thr : fld_full;
   // field << shift as mux stages (a variable shift cell can stall the layout flow's synthesis, see rx_part)
   wire [14:0] fld_s0   = c_ext3[9]  ? {6'd0, fld_sat, 1'b0} : {7'd0, fld_sat};
   wire [14:0] fld_s1   = c_ext3[10] ? {fld_s0[12:0], 2'b0} : fld_s0;

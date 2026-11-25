@@ -547,6 +547,14 @@ async def test_can2_trace(dut):
 
 
 @cocotb.test(skip=GL)
+async def test_can2_controls(dut):
+    """The two negative controls of fw/can4.s at BT 120 alone (the sweep runs them too), for a quick check."""
+    lines = []
+    n_ok = negative_controls("S4", BT_STD, sp_of(BT_STD), lines, dut._log)
+    assert n_ok == 2, lines
+
+
+@cocotb.test(skip=GL)
 async def test_can2_first_late(dut):
     """Diagnostic: the first LATE or ERR (thread, address, source line) of each structure at the bit times where the
     sweep failed; written to build/can2_late.txt."""

@@ -497,7 +497,7 @@ async def test_can4_rtl_margin(dut):
     await rtl_case(dut, "S4", BT_MARGIN, sp_of(BT_MARGIN))
 
 
-BT_RATED_S3 = 168  # rated bit time of fw/can3.s: the smallest passing value of the sweep + 8 (the sweep log)
+BT_RATED_S3 = 180  # rated bit time of fw/can3.s: the smallest passing value of the sweep (172) + 8 (build/can2_sweep.txt)
 
 
 @cocotb.test()

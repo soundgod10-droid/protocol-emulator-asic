@@ -145,8 +145,9 @@ class Thread:
     """The frame-level program at the thread's pace: every port access and every instruction takes one slot; a WAIT
     on the unit's event line costs one slot and completes within 4 cycles of the flag."""
 
-    def __init__(self, dut, s, bus, slot=SLOT, ack=True):
+    def __init__(self, dut, s, bus, slot=SLOT, ack=True, hw_len=False):
         self.d, self.s, self.bus, self.slot_cycles, self.ack_enabled = dut, s, bus, slot, ack
+        self.hw_len = hw_len                                  # the unit ends the frame by its DLC field: no length writes
         self.slots = 0
         self.rx_frames, self.tx_results, self.events = [], [], []
         self.word_slots, self.len_margins, self.ack_samples, self.leads = [], [], [], []

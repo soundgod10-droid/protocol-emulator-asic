@@ -95,8 +95,7 @@ tw1:    TADD    BT - 47         ; bit grid at each window, so the bus edges (at 
         BES     tw
         TADD    44              ; SOF pin edge 11 bit times after the last bus edge: the end of the
                                 ; intermission, when other waiting nodes start too (Part A page 19)
-        LDI     r3, 1
-        ST      r3, TXING       ; thread 3 must not ACK this frame
+        OUT     TXING, 1        ; thread 3 must not ACK this frame (visible to it 8 cycles after the SOF)
         LDI     r2, 16
 ta:     ROR     r0, 15          ; next bit to bit 0
         OUT     TXA, r0

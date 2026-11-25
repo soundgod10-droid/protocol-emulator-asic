@@ -51,6 +51,22 @@ BT_STD = 120  # 500 kbit/s at 60 MHz
 BT_MARGIN = 114  # 5 % under the standard bit time
 SP_FRAC = 0.55
 
+
+def _frame_with_stuff_bit_after_crc(ident, second):
+    """A frame whose CRC sequence ends in 5 equal bits: a stuff bit follows the last CRC bit, before the CRC
+    delimiter (Part A page 22: stuffing covers SOF to the CRC sequence), so the ACK slot is one bit later than
+    after a CRC sequence without one. The arbitration winner 0x77D with data 0x44 is such a frame; the sweep found
+    the receivers of fw/can4.s and fw/can3.s acknowledging it one bit early."""
+    for b in range(256):
+        f = dict(ident=ident, data=[b, second])
+        if len(set(fx.can_bits(**f)[-5:])) == 1:
+            return f
+    raise AssertionError("no frame with 5 equal bits at the end of the CRC sequence")
+
+
+NODE_FRAMES = fx.NODE_FRAMES + [_frame_with_stuff_bit_after_crc(0x2A5, 0x5A)]
+CHIP_FRAMES = fx.CAN_FRAMES + [_frame_with_stuff_bit_after_crc(0x0F1, 0xA5)]
+
 # name: (file, threads that run, owner map, the thread whose words carry the destuffed bits, the thread whose words
 # carry the CRC word of each frame)
 STRUCTURES = {

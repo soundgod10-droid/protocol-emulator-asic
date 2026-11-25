@@ -212,7 +212,14 @@ lq3:    MOV     r1, r1
         LD      r3, TXING
         MOV     r3, r3
         BNE     lna             ; thread 0 sends this frame
-        TADD    BT + BT - SP - 23 ; T = start of the ACK slot (this RAWS edge is SP + 23 cycles into the last CRC bit)
+        ROR     r0, 15          ; the history back (lc rotated it). 5 equal bits at the end of the CRC sequence
+        MOV     r3, r0          ; mean a stuff bit before the CRC delimiter (Part A page 22: stuffing covers SOF to
+        ADDI    r3, 1           ; the CRC sequence): the ACK slot is then one bit later
+        ANDI    r3, 0x1F
+        CMPI    r3, 2
+        BCS     lnst
+        TADD    BT
+lnst:   TADD    BT + BT - SP - 23 ; T = start of the ACK slot (this RAWS edge is SP + 23 cycles into the last CRC bit)
         OUT     TXB, 0          ; ACK slot
         TADD    BT
         OUT     TXB, 1          ; released at the ACK delimiter

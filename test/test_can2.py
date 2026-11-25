@@ -261,7 +261,14 @@ class FaultyNode(fx.CanNode):
             self.flags.popleft()
 
     def _next(self):
+        was = self.state
         super()._next()
+        if was != "idle" and self.state == "idle" and self.flags and self.flags[0]:
+            # The node's own receiver view of a frame without stuff bits ends early (it removes "stuff" bits that
+            # the transmitter did not insert), so the base class would start the next frame at once, with the
+            # faulty frame cut off and no intermission: a real node waits for bus idle (Part A page 19). The next
+            # frame starts 13 bit times later (11 recessive bits for the chip's idle detection, with margin).
+            self.start = max(self.start, int(self.bitstart + 13 * self.bt))
         if self.state == "idle" and self.flags and self.flags[0] and self.sent >= self.tries and self.results and \
                 self.results[-1] == "no ack":
             self.pending.popleft()

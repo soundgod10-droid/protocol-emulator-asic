@@ -512,7 +512,7 @@ def trace(name, bt, sp, node, chip_frames=(), lead_cycles=0, tail_cycles=0, dela
     allev = sorted(events + changes + bus)
     starts = [c for c, e in events if e.startswith("node frame begins")]
     errs = [c for c, e in events if e.startswith("node error")]
-    windows = [(c - 3 * bt, c + 2 * bt) for c in starts] + [(c - 3 * bt, c + bt) for c in errs]
+    windows = list(windows) + [(c - 3 * bt, c + 2 * bt) for c in starts] + [(c - 3 * bt, c + bt) for c in errs]
     n = STRUCTURES[name][1]
     out = [f"{name} BT {bt} SP {sp} delay {delay}: chip log {log}; node results {nd.results}; node errors {nd.errors}; "
            f"thread status {[m.threads[t].status for t in range(n)]}; PCs {[m.threads[t].pc for t in range(n)]}; "

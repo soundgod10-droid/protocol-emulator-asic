@@ -146,24 +146,25 @@ rx1:    TNOW    12
         OUT     RAW, 1
         OUT     RAWS, 0         ; both channel pins driven from the start: no edge before the first sample
         LDI     r1, 0
-ridle:  WAIT    RX, FALL, r3, CT ; SOF: hard synchronization, T = edge
+ridle:  WAIT    RX, FALL, r3, CT ; SOF: hard synchronization, T = the edge cycle
         LDI     r0, 0
-        JMP     rsy
-rb:     TADD    SP - 24         ; last resynchronization time: on the timeout path (WAIT, BEC, XORI,
-        WAIT    RX, FALL, r3, TO, CT ; TADD, SAMPLE) the SAMPLE is issued 17 to 20 cycles after it
-        BEC     rs              ; and needs a lead of 4 (with SP - 20 it was LATE at every bit time)
-rsy:    TADD    SP - 27         ; synchronized: T = edge - 3 + SP - 24 (TADD cannot subtract)
+rsy:    TADD    SP - 24         ; synchronized: T = edge + SP - 24. The edge cycle is 2 cycles after the
+                                ; pin edge and a time taken from it needs no correction (docs/isa.md 6.3)
 rs:     XORI    r1, 1           ; the RAWS level of this bit (a free slot before the sample)
-        TADD    24              ; T = sample point
+        TADD    24              ; T = the sample point, SP cycles after the bit's pin edge
         SAMPLE  RX, r0<<
         TADD    16              ; hand-over: RAW at SP + 16, RAWS at SP + 20. The SAMPLE completes in the
         OUT     RAW, r0         ; first slot after SP (docs/isa.md 3.2), so the OUTs are issued 9 to 12 and
         OUT     RAWS, r1, 4     ; 13 to 16 cycles after SP: each needs its own time for a lead of 4
-        TADD    BT - SP - 16    ; T = start of the next bit
+        TADD    BT - 40         ; T = the next bit's last resynchronization time (its start + SP - 24)
         ANDI    r0, 0xFF
         CMPI    r0, 0xFF
         BEQ     ridle           ; 8 recessive bits in a row (ACK delimiter and EOF): the bus is idle
-        JMP     rb
+        WAIT    RX, FALL, r3, TO, CT ; issued 33 to 36 cycles after the sample point; the next bit's edge
+        BEC     rs              ; must come after that cycle (with the other node 0.5 % fast and no edge for
+        JMP     rsy             ; 10 bits it comes BT - 6 cycles after this one: SP <= BT - 43). Timeout:
+                                ; the bit grid, T = that bit's start + SP - 24; the SAMPLE is then issued
+                                ; 17 to 20 cycles after the timeout for a lead of 4 to 7. Edge: T = the edge.
 
 ; ----- thread 2: destuffing and frame parser. r0 bus history, r1 count of destuffed bits (its bit 0 is
 ; the BITS level), r2 destuffed bits with a word mark, r3 temporary.

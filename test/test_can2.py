@@ -481,7 +481,7 @@ async def test_can2_paths(dut):
         f.write("\n".join(lines) + "\n")
 
 
-def trace(name, bt, sp, node, chip_frames=(), lead_cycles=0, tail_cycles=0, delay=DELAY):
+def trace(name, bt, sp, node, chip_frames=(), lead_cycles=0, tail_cycles=0, delay=DELAY, windows=()):
     """Diagnostic: the node's events (frame start, result, error) and the changes of the bus, the TXA and TXB pins
     and the channel pins with their cycles, for one scenario; then the events inside a window around each node frame
     start (-3 to +2 bit times) and each node error (-3 to +1 bit times)."""

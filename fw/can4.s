@@ -335,7 +335,11 @@ lq2:    ROR     r1, 8
 lq3:    BNE     r3na            ; CRC error: no ACK (Z from XORI or SHL)
         ROR     r2, 1           ; C = TXING
         BCS     r3na            ; thread 0 sends this frame
-        TADD    BT + BT - SP - 66 ; T = start of the ACK slot (this edge is SP + 66 cycles into the last CRC bit)
+        IOR     r2, PINS        ; BIT is now thread 2's flag (set at the strobe + 36, read here at + 53 or later):
+        ANDI    r2, 8           ; 1 = a stuff bit follows the last CRC bit, the ACK slot is one bit later
+        BEQ     lack
+        TADD    BT
+lack:   TADD    BT + BT - SP - 66 ; T = start of the ACK slot (this edge is SP + 66 cycles into the last CRC bit)
         OUT     TXB, 0          ; ACK slot
         TADD    BT
         OUT     TXB, 1          ; released at the ACK delimiter

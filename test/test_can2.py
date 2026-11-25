@@ -26,6 +26,7 @@ Conditions: logic simulation at 60 MHz with ideal pins; the loop delay stands fo
 (docs/verification.md section 9); the channel pins between the threads are not loaded.
 """
 
+import bisect
 import os
 import sys
 import time

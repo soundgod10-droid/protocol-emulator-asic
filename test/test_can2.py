@@ -474,6 +474,71 @@ async def test_can2_paths(dut):
         f.write("\n".join(lines) + "\n")
 
 
+def trace(name, bt, sp, node, chip_frames=(), lead_cycles=0, tail_cycles=0, delay=DELAY):
+    """Diagnostic: the node's events (frame start, result, error) and the changes of the bus, the TXA and TXB pins
+    and the channel pins with their cycles, for one scenario; then the events inside a window around each node frame
+    start (-3 to +2 bit times) and each node error (-3 to +1 bit times)."""
+    bench, m, nd = run(name, bt, sp, node=node, delay=delay)
+    labels = {fx.P_TXA: "TXA", fx.P_TXB: "TXB", P_RAWS: "RAWS", P_BITS: "BITS", P_LAST: "LAST", P_TXING: "TXING"}
+    for p, lab in labels.items():
+        bench.watch(lab, lambda uo, uio, oe, p=p: fx.level(uio, oe, p))
+    events = []
+    see0 = nd.see
+
+    def see(c, bus):
+        n_err, n_res, st = len(nd.errors), len(nd.results), nd.state
+        see0(c, bus)
+        if len(nd.errors) > n_err:
+            events.append((c, f"node error '{nd.errors[-1]}' bitstart {nd.bitstart:.1f} bits {len(nd.dbits)} tail {nd.tail}"))
+        if len(nd.results) > n_res:
+            events.append((c, f"node result {nd.results[-1]}"))
+        if st == "idle" and nd.state != "idle":
+            events.append((c, f"node frame begins (bitstart {nd.bitstart:.1f}, sending {nd.sending})"))
+        elif st != "idle" and nd.state == "idle":
+            events.append((c, "node idle"))
+    nd.see = see
+    bench.run(lead_cycles)
+    log = fx.can_send_all(bench, chip_frames, bt) if chip_frames else []
+    bench.run(tail_cycles)
+    changes = [(c, f"{lab} {v}") for lab in labels.values() for c, v in bench.changes(lab)]
+    bus = [(c, f"bus {v}") for c, v in bench.inputs.changes]
+    allev = sorted(events + changes + bus)
+    starts = [c for c, e in events if e.startswith("node frame begins")]
+    errs = [c for c, e in events if e.startswith("node error")]
+    windows = [(c - 3 * bt, c + 2 * bt) for c in starts] + [(c - 3 * bt, c + bt) for c in errs]
+    n = STRUCTURES[name][1]
+    out = [f"{name} BT {bt} SP {sp} delay {delay}: chip log {log}; node results {nd.results}; node errors {nd.errors}; "
+           f"thread status {[m.threads[t].status for t in range(n)]}; PCs {[m.threads[t].pc for t in range(n)]}; "
+           f"words of thread {STRUCTURES[name][3]} {[hex(w) for w in bench.words(STRUCTURES[name][3])]}; "
+           f"CRC words {[hex(w) for w in bench.words(STRUCTURES[name][4])]}"]
+    out += [f"  {c}: {e}" for c, e in events]
+    for lo, hi in windows:
+        out.append(f"  window {lo} to {hi}:")
+        out += [f"    {c}: {e}" for c, e in allev if lo <= c <= hi]
+    return "\n".join(out)
+
+
+@cocotb.test(skip=GL)
+async def test_can2_trace(dut):
+    """Diagnostic traces of the two cases that the sweep of fw/can4.s reported: the arbitration lost at identifier
+    bit 9 with loop delay 0 (the node saw a bit error at its CRC delimiter), and the stuff-error control (the good
+    frame after the faulty one needed a second attempt); written to build/can2_trace.txt."""
+    bt, sp = BT_STD, sp_of(BT_STD)
+    lines = []
+    node_f, chip_f = arb_frames(9)
+    lines.append(trace("S4", bt, sp, node_for(bt, 0, None, node_f, 400), chip_frames=chip_f, lead_cycles=400 + 30 * bt,
+                       tail_cycles=20 * bt, delay=0))
+    good = dict(ident=0x3C1, data=[0xFF, 0x00, 0x0F])
+    lines.append(trace("S4", bt, sp, FaultyNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
+                                                frames=[dict(ident=0x000, data=[0x00, 0x00], fault="stuff"), good], start=400),
+                       tail_cycles=700 * bt))
+    for line in lines:
+        dut._log.info(line[:2000])
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    with open(os.path.join(ROOT, "build", "can2_trace.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 @cocotb.test(skip=GL)
 async def test_can2_first_late(dut):
     """Diagnostic: the first LATE or ERR (thread, address, source line) of each structure at the bit times where the

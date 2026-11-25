@@ -78,8 +78,9 @@
         .equ    SP, 66          ; sample point after the start of the bit (55 %)
 
 ; ----- thread 0: transmitter (as fw/can.s). r0 stream word, r1 bus levels, r2 bit count, r3 temporary.
-tx:     TNOW    8
+tx:     TNOW    12
         OUT     TXA, 1          ; released
+        OUT     TXING, 0        ; not sending (the second OUT after TNOW 12 has a lead of 4, docs/isa.md 7)
 tidle:  PULL    r3              ; M
         ST      r3, TN
         PULL    r0              ; first stream word

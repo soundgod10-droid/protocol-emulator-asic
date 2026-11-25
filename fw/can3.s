@@ -102,24 +102,23 @@ rx1:    TNOW    12
         OUT     RAW, 1
         OUT     RAWS, 0
         LDI     r1, 0
-ridle:  WAIT    RX, FALL, r3, CT ; SOF: hard synchronization, T = edge
+ridle:  WAIT    RX, FALL, r3, CT ; SOF: hard synchronization, T = the edge cycle
         LDI     r0, 0
-        JMP     rsy
-rb:     TADD    SP - 24         ; last resynchronization time (as fw/can4.s: the SAMPLE on the timeout
-        WAIT    RX, FALL, r3, TO, CT ; path is issued 17 to 20 cycles after it and needs a lead of 4)
-        BEC     rs
-rsy:    TADD    SP - 27         ; synchronized: T = edge - 3 + SP - 24
+rsy:    TADD    SP - 24         ; synchronized: T = edge + SP - 24 (a time taken from the edge cycle needs
+                                ; no correction for the synchronizer, docs/isa.md 6.3)
 rs:     XORI    r1, 1           ; the RAWS level of this bit
-        TADD    24              ; T = sample point
+        TADD    24              ; T = the sample point, SP cycles after the bit's pin edge
         SAMPLE  RX, r0<<
         TADD    16              ; hand-over: RAW at SP + 16, RAWS at SP + 20 (as fw/can4.s: the SAMPLE
         OUT     RAW, r0         ; completes in the first slot after SP, so the two OUTs need two times
         OUT     RAWS, r1, 4     ; for a lead of 4 each)
-        TADD    BT - SP - 16    ; T = start of the next bit
+        TADD    BT - 40         ; T = the next bit's last resynchronization time (its start + SP - 24)
         ANDI    r0, 0xFF
         CMPI    r0, 0xFF
         BEQ     ridle           ; 8 recessive bits in a row: the bus is idle
-        JMP     rb
+        WAIT    RX, FALL, r3, TO, CT ; issued 33 to 36 cycles after the sample point (as fw/can4.s: the next
+        BEC     rs              ; bit's edge must come after that cycle, SP <= BT - 43; on the timeout path
+        JMP     rsy             ; the SAMPLE is issued 17 to 20 cycles after the timeout, lead 4 to 7)
 
 ; ----- thread 2: receiver. r0 bus history, r1 CRC_RG(14:0) in bits 15 to 1, r2 destuffed bits with a
 ; word mark, r3 temporary; the field count in CNT.

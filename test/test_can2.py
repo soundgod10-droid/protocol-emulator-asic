@@ -411,6 +411,64 @@ def first_late(name, bt, sp, part, delay=DELAY, node_ppm=0, off=0):
     return f"{name} BT {bt} SP {sp} {part} delay {delay} phase {off}: no status change in 800 bit times"
 
 
+def paths(name, bt, sp, part, delay=DELAY, node_ppm=0, off=0):
+    """Diagnostic on the model: for each thread the smallest lead of a pin event (OUT or SAMPLE, with its source
+    line) and the most one-slot instructions between two WAIT issues (LD, ST, LDX, STX count 2; with the source
+    line of the WAIT), over one part of a case. Thread 0 keeps no WAIT path (its frame is between two WAITs)."""
+    prog, pcs, go = program(name, bt, sp)
+    kw = dict(delay=delay, node_ppm=node_ppm)
+    if part == "tx":
+        bench, m, node = run(name, bt, sp, **kw)
+        bench.run(400 + off)
+        bench.send(0, *[w for fr in fx.CAN_FRAMES for w in fx.can_tx_words(fr)[0]])
+    else:
+        bench, m, node = run(name, bt, sp, node_frames=fx.NODE_FRAMES, node_start=400 + off, **kw)
+    n = STRUCTURES[name][1]
+    lead, count, longest = {}, [0] * 4, {}
+    ev0, ex0 = m._event_cycle, m._execute
+
+    def ev(th, c, t):
+        d = (t - c) & 0xFFFF
+        d = d - 0x10000 if d & 0x8000 else d
+        if th.number not in lead or d < lead[th.number][0]:
+            lead[th.number] = (d, prog.source[th.pc][1].strip())
+        return ev0(th, c, t)
+
+    def ex(th, w, c, s):
+        k, op = th.number, w >> 12
+        if op == 0xD:
+            if k not in longest or count[k] > longest[k][0]:
+                longest[k] = (count[k], prog.source[th.pc][1].strip())
+            count[k] = 0
+        else:
+            count[k] += 2 if op == 0xB or (op == 0 and (w >> 8) & 0xF in (3, 4)) else 1
+        return ex0(th, w, c, s)
+
+    m._event_cycle, m._execute = ev, ex
+    bench.run(int(300 * bt))
+    return (f"{name} BT {bt} SP {sp} {part} delay {delay} node {node_ppm / 1e4:+.1f} % phase {off}: smallest event lead "
+            + "; ".join(f"thread {k}: {d} at '{src}'" for k, (d, src) in sorted(lead.items()))
+            + " | most instructions between two WAITs "
+            + "; ".join(f"thread {k}: {c} before '{src}'" for k, (c, src) in sorted(longest.items()) if k > 0)
+            + f" | status {[m.threads[t].status for t in range(n)]}")
+
+
+@cocotb.test(skip=GL)
+async def test_can2_paths(dut):
+    """Diagnostic on the model: the smallest event lead of each thread (the ACK OUT of thread 3 is the tightest one
+    at small bit times) and the longest WAIT-to-WAIT instruction path of threads 1 to 3, for fw/can4.s at BT 120,
+    114 and 108 and fw/can3.s at its rated bit time, chip to node (+0.5 %) and node to chip (-0.5 %); written to
+    build/can2_paths.txt."""
+    lines = []
+    for name, bt in (("S4", BT_STD), ("S4", BT_MARGIN), ("S4", 108), ("S3", BT_RATED_S3)):
+        for part, ppm in (("tx", 5000), ("rx", -5000)):
+            lines.append(paths(name, bt, sp_of(bt), part, node_ppm=ppm))
+            dut._log.info(lines[-1])
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    with open(os.path.join(ROOT, "build", "can2_paths.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 @cocotb.test(skip=GL)
 async def test_can2_first_late(dut):
     """Diagnostic: the first LATE or ERR (thread, address, source line) of each structure at the bit times where the

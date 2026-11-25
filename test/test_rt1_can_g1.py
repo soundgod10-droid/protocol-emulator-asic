@@ -242,8 +242,9 @@ class Thread:
                 if not self.own and not length_known:
                     L = await self.length_from_words(words)
                     if L is not None:
-                        await self.set_len(L)
-                        length_known, len_done = True, self.now()
+                        if not self.hw_len:
+                            await self.set_len(L)
+                        length_known, len_done = True, (None if self.hw_len else self.now())
                         self.ev("LEN", L)
                 self.word_slots.append(self.slots - s0)
             if st & F_RXSOP:

@@ -204,9 +204,9 @@ def case(name, bt, sp, delay=DELAY, node_ppm=0, node_sp=None, offsets=(0,), part
         if "tx" in parts:
             bench, m, node = run(name, bt, sp, **kw)
             bench.run(400 + off)
-            log = fx.can_send_all(bench, fx.CAN_FRAMES, bt)
+            log = fx.can_send_all(bench, CHIP_FRAMES, bt)
             bench.run(int(20 * bt))
-            f = fault(name, bench, m, node, log, fx.CAN_FRAMES)
+            f = fault(name, bench, m, node, log, CHIP_FRAMES)
             if f:
                 return f"chip to node, phase {off}: {f}"
         if "rx" in parts:

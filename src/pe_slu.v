@@ -288,7 +288,33 @@ module pe_slu #(
   wire        ck_lastb;             // clocked mode: last sample of an edge-started frame (LTC[10])
 
   wire [3:0]  pat_len  = c_pat2[3:0];
-  wire [9:0]  eop_len  = (c_ext0[9:0] != 10'd0) ? c_ext0[9:0] : {4'd0, c_pat2[9:4]};
+  // End of frame by a length field (EXT3, EXT4): the length once the field is in, else EXT0's length.
+  reg  [7:0]  fld;                  // the field's bits received so far (first bit on the line in the top position)
+  reg         fld_zb;               // the zero bit was received as 1
+  reg  [9:0]  fld_len;              // base + (field << shift), or the base alone with the zero bit
+  reg         fld_v;                // fld_len is valid
+  wire        fld_en   = (SPEC == 0 || GEN != 0) && c_ext3[12];
+  wire [9:0]  fld_last = {4'd0, c_ext3[5:0]} + {7'd0, c_ext3[8:6]};        // data bit index of the field's last bit
+  wire        fld_bit  = fld_en && r_data_v && (rx_bits >= {4'd0, c_ext3[5:0]}) && (rx_bits <= fld_last);
+  wire        fld_end  = fld_bit && (rx_bits == fld_last);
+  wire        fld_zbit = fld_en && c_ext3[14] && r_data_v && (rx_bits == {4'd0, c_ext4[15:10]});
+  wire [7:0]  fld_full = {fld[6:0], r_data};
+  function [7:0] f_pow2(input [2:0] w);                                   // 2^w as a decoder (no shift cell)
+    case (w)
+      3'd0: f_pow2 = 8'd1;  3'd1: f_pow2 = 8'd2;  3'd2: f_pow2 = 8'd4;  3'd3: f_pow2 = 8'd8;
+      3'd4: f_pow2 = 8'd16; 3'd5: f_pow2 = 8'd32; 3'd6: f_pow2 = 8'd64; default: f_pow2 = 8'd128;
+    endcase
+  endfunction
+  wire [7:0]  fld_thr  = f_pow2(c_ext3[8:6]);
+  wire [7:0]  fld_sat  = (c_ext3[13] && (fld_full > fld_thr)) ? fld_thr : fld_full;
+  // field << shift as mux stages (a variable shift cell can stall the layout flow's synthesis, see rx_part)
+  wire [14:0] fld_s0   = c_ext3[9]  ? {6'd0, fld_sat, 1'b0} : {7'd0, fld_sat};
+  wire [14:0] fld_s1   = c_ext3[10] ? {fld_s0[12:0], 2'b0} : fld_s0;
+  wire [14:0] fld_s2   = c_ext3[11] ? {fld_s1[10:0], 4'b0} : fld_s1;
+  wire [15:0] fld_sum  = {6'd0, c_ext4[9:0]} + {1'b0, fld_s2};
+  wire        fld_zb_now = fld_zb || (fld_zbit && r_data);
+  wire [9:0]  fld_new  = fld_zb_now ? c_ext4[9:0] : ((fld_sum[15:10] != 6'd0) ? 10'd1023 : fld_sum[9:0]);
+  wire [9:0]  eop_len  = fld_v ? fld_len : (c_ext0[9:0] != 10'd0) ? c_ext0[9:0] : {4'd0, c_pat2[9:4]};
   wire        rx_block = c_ext1[8] && m_eop_len && (m_code != C_CLK);
   wire        eop_by_len = m_eop_len && (rx_bits >= eop_len);     // the end by length (part of r_eop)
   wire [15:0] pat_mask = (pat_len == 4'd15) ? 16'hFFFF : ((16'd1 << (pat_len + 4'd1)) - 16'd1);

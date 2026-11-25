@@ -44,8 +44,12 @@
 ;   6.3), so all the work after the sample point must fit in BT - SP cycles: 250 kbit/s (BT 240).
 ;   Here the work is spread over three threads that hand the bits on through pins: each thread's work
 ;   per bit only has to fit in one bit time (one slot every 4 cycles, docs/isa.md 3.1), and the
-;   sampler issues its next WAIT 40 cycles after the sample point. The cost: all four threads and five
-;   uio pins. fw/can3.s is the same with one receive thread after the sampler (3 threads); the
+;   sampler issues its next WAIT 33 to 36 cycles after the sample point. A loop with n one-slot
+;   instructions between two WAITs needs a period of at least 4 n + 9 cycles (the next WAIT must be
+;   issued in a slot before the next edge cycle; measured in test/test_spi_tgt2.py and here): thread 2
+;   has n = 23 at the bit after the DLC, thread 3 n = 17 per bit, and the ACK OUT of thread 3 executes
+;   SP + 147 to 150 cycles into the last CRC bit for an event at its start + 2 BT (lead 2 BT - SP - 150,
+;   at least 4). The cost: all four threads and six uio pins. fw/can3.s is the same with one receive thread after the sampler (3 threads); the
 ;   measured limits of fw/can.s, fw/can3.s and this file are in test/test_can2.py.
 ;
 ; Host words to thread 0, and the word from thread 0 for each frame: as fw/can.s.

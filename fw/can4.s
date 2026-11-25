@@ -166,8 +166,10 @@ rs:     XORI    r1, 1           ; the RAWS level of this bit (a free slot before
                                 ; the bit grid, T = that bit's start + SP - 24; the SAMPLE is then issued
                                 ; 17 to 20 cycles after the timeout for a lead of 4 to 7. Edge: T = the edge.
 
-; ----- thread 2: destuffing and frame parser. r0 bus history, r1 count of destuffed bits (its bit 0 is
-; the BITS level), r2 destuffed bits with a word mark, r3 temporary.
+; ----- thread 2: destuffing and frame parser. r0 bus history, r1 count of destuffed bits down to the next
+; decision (DJNZ; its bit 0 is the BITS level: 1 at SOF, 0 at the 20th bit and at the last CRC bit), r2
+; destuffed bits with a word mark, r3 temporary. The longest path between two WAITs is the 20th destuffed
+; bit (the first after the DLC): 23 slots; a normal bit 18 (20 at a word end); a stuff bit 7.
 rx2:    TNOW    16
         OUT     BIT, 0
         OUT     BITS, 0
@@ -176,8 +178,10 @@ r2q:    TADD    BT              ; no RAWS edge for BT + SP cycles (1.55 bit time
         TADD    SP
         WAIT    RAWS, ANY, r3, TO, CT
         BES     r2q
+        TNOW    8               ; a new frame: the strobe level starts at 0 (thread 3 waits for its rise)
+        OUT     BITS, 0
         LDI     r0, 0x55        ; history with no 5 equal bits: SOF is not a stuff bit
-        LDI     r1, 19          ; negative at the 20th destuffed bit: the DLC is known
+        LDI     r1, 20          ; 0 at the 20th destuffed bit: the DLC is known
         LDI     r2, 16          ; word mark at bit 4: the first word has 12 bits
         WAIT    RAWS, ANY, r3, CT ; the SOF sample (no timeout: the bus can be idle for long)
         JMP     rb1b
@@ -186,92 +190,70 @@ rb1:    WAIT    RAWS, ANY, r3, TO, CT ; T = the edge
         BEC     r2q
 rb1b:   IOR     r3, PINS
         ANDI    r3, 1           ; RAW = uio[0]: the sampled bit
-        ADDI    r1, -1
-        BMI     re1             ; the 20th destuffed bit
-        TADD    40              ; hand-over to thread 3 at T + 40 (the second OUT needs a lead of 4)
+        DJNZ    r1, rc1         ; the 20th destuffed bit falls through
+re1:    TADD    40              ; the 20th destuffed bit: hand it on, then count to the last CRC bit
+        OUT     BIT, r3
+        OUT     BITS, r1        ; level 0
+        TADD    BT + SP - 40
+        SHL     r2, 1
+        OR      r2, r3          ; r2: mark, RTR (bit 7), IDE, r0, DLC in bits 4 to 1, this bit (never a word end)
+        SHL     r0, 1
+        OR      r0, r3
+        MOV     r1, r2
+        ANDI    r1, 0x9E        ; RTR and DLC
+        CMPI    r1, 0x80
+        BCS     re1r            ; remote frame: no data field
+        SHL     r1, 2           ; 8 x DLC
+        ADDI    r1, 14          ; + 15 CRC bits - 1: 0 at the last CRC bit (the parity of the count continues)
+re1s:   MOV     r3, r0
+        ADDI    r3, 1
+        ANDI    r3, 0x1F        ; 5 equal bits (00000 or 11111) give 1 or 0 here
+        CMPI    r3, 2
+        BCS     rb2             ; not 5 equal bits: a data bit follows; else the stuff bit (rbs2)
+rbs2:   WAIT    RAWS, ANY, r3, TO, CT ; a stuff bit: into the history only
+        BEC     r2q
+        IOR     r3, PINS
+        ANDI    r3, 1
+        TADD    BT + SP
+        SHL     r0, 1
+        OR      r0, r3
+        JMP     rb2             ; the bit after a stuff bit is never a stuff bit
+re1r:   LDI     r1, 14
+        JMP     re1s
+rc1:    TADD    40              ; hand-over to thread 3 at T + 40 (the second OUT needs a lead of 4)
         OUT     BIT, r3
         OUT     BITS, r1        ; bit 0 of the count changes with each destuffed bit
         TADD    BT + SP - 40    ; timeout of the next RAWS edge
         SHL     r2, 1           ; C = the word mark
         OR      r2, r3
-        BCC     rc1
+        BCC     rh1
         PUSH.NB r2              ; 16 destuffed bits (12 in the first word)
         LDI     r2, 1
-rc1:    SHL     r0, 1
+rh1:    SHL     r0, 1
         OR      r0, r3
         MOV     r3, r0
+        ADDI    r3, 1
         ANDI    r3, 0x1F
-        BEQ     rbs1            ; 5 equal bits: the next bit is a stuff bit
-        CMPI    r3, 0x1F
-        BEQ     rbs1
-        JMP     rb1
-rbs1:   WAIT    RAWS, ANY, r3, TO, CT ; a stuff bit: into the history only
+        CMPI    r3, 2
+        BCS     rb1             ; not 5 equal bits
+rbs1:   WAIT    RAWS, ANY, r3, TO, CT ; a stuff bit
         BEC     r2q
         IOR     r3, PINS
         ANDI    r3, 1
         TADD    BT + SP
         SHL     r0, 1
         OR      r0, r3
-        JMP     rb1             ; the bit after a stuff bit is never a stuff bit
-re1:    TADD    40              ; the 20th destuffed bit: hand it on, then count to the last CRC bit
-        OUT     BIT, r3
-        OUT     BITS, r1
-        TADD    BT + SP - 40
-        SHL     r2, 1
-        OR      r2, r3          ; r2: mark, RTR, IDE, r0, DLC in bits 4 to 1, this bit
-        SHL     r0, 1
-        OR      r0, r3
-        MOV     r3, r2
-        SHR     r3, 1
-        ANDI    r3, 0x4F        ; RTR (bit 6) and DLC
-        CMPI    r3, 0x40
-        BCC     re2             ; data frame
-        LDI     r3, 0           ; remote frame: no data field
-re2:    SHL     r3, 3           ; 8 x DLC
-        ADDI    r3, 13          ; + 15 CRC bits - 2: negative at the last CRC bit; odd, so bit 0 keeps the BITS level
-        MOV     r1, r3
-        MOV     r3, r0
-        ANDI    r3, 0x1F
-        BEQ     rbs2
-        CMPI    r3, 0x1F
-        BEQ     rbs2
-        JMP     rb2
+        JMP     rb1
 ; the data and CRC bits
 rb2:    WAIT    RAWS, ANY, r3, TO, CT
         BEC     r2q
         IOR     r3, PINS
         ANDI    r3, 1
-        ADDI    r1, -1
-        BMI     lastf           ; the last CRC bit
-        TADD    40
-        OUT     BIT, r3
-        OUT     BITS, r1
-        TADD    BT + SP - 40
-        SHL     r2, 1
-        OR      r2, r3
-        BCC     rc2
-        PUSH.NB r2
-        LDI     r2, 1
-rc2:    SHL     r0, 1
-        OR      r0, r3
-        MOV     r3, r0
-        ANDI    r3, 0x1F
-        BEQ     rbs2
-        CMPI    r3, 0x1F
-        BEQ     rbs2
-        JMP     rb2
-rbs2:   WAIT    RAWS, ANY, r3, TO, CT
-        BEC     r2q
-        IOR     r3, PINS
-        ANDI    r3, 1
-        TADD    BT + SP
-        SHL     r0, 1
-        OR      r0, r3
-        JMP     rb2
-lastf:  TADD    44              ; the last CRC bit: LAST before its strobe (thread 3 reads LAST after the CRC)
-        OUT     LAST, 1
-        OUT     BIT, r3
-        OUT     BITS, r1
+        DJNZ    r1, rc2         ; the last CRC bit falls through
+lastf:  TADD    36              ; the last CRC bit: LAST at T + 36 is seen through the 7-cycle filter of uio[6]
+        OUT     LAST, 1         ; at T + 44, before thread 3 reads it (T + 48 at the earliest); the strobe at T + 40
+        OUT     BIT, r3, 4
+        OUT     BITS, r1, 4     ; level 0: the frame leaves the strobe at 0
         SHL     r2, 1
         OR      r2, r3
         BCC     lf1
@@ -281,9 +263,27 @@ lf1:    PUSH.NB r2              ; the last destuffed bits under the mark
         TADD    100
         OUT     LAST, 0         ; cleared after thread 3 has read it, long before the next frame
         JMP     r2q
+rc2:    TADD    40
+        OUT     BIT, r3
+        OUT     BITS, r1
+        TADD    BT + SP - 40
+        SHL     r2, 1
+        OR      r2, r3
+        BCC     rh2
+        PUSH.NB r2
+        LDI     r2, 1
+rh2:    SHL     r0, 1
+        OR      r0, r3
+        MOV     r3, r0
+        ADDI    r3, 1
+        ANDI    r3, 0x1F
+        CMPI    r3, 2
+        BCS     rb2
+        JMP     rbs2
 
 ; ----- thread 3: CRC-15 and ACK. r0 three bit times (the frame-end timeout), r1 CRC_RG(14:0) in bits
-; 15 to 1, r3 temporary.
+; 15 to 1, r2 the pins of the bit (BIT, LAST, TXING), r3 temporary. 17 slots per bit; the ACK OUT is the
+; 20th slot after the strobe of the last CRC bit (SP + 147 to 150 cycles into that bit).
 rx3:    TNOW    8
         OUT     TXB, 1          ; released
         LDI     r0, BT
@@ -291,29 +291,39 @@ rx3:    TNOW    8
         ADD     r0, r3
         ADD     r0, r3          ; 3 BT: no BITS edge for 3 bit times (a stuff bit makes 2) = the frame ended
 r3q:    LDI     r1, 0
+        WAIT    BITS, RISE, r3, CT ; idle: the SOF strobe is a rise (a fall is thread 2's reset after a frame
+        JMP     r3bb            ; that ended by timeout); no timeout
 r3b:    TADD    r0
         WAIT    BITS, ANY, r3, TO, CT
         BEC     r3q
-        IOR     r3, PINS
-        ANDI    r3, 8           ; BIT = uio[3]
+r3bb:   IOR     r2, PINS        ; BIT = uio[3], LAST = uio[6], TXING = uio[7]
+        MOV     r3, r2
+        ANDI    r3, 8
         IOW     r3, FLAGS       ; E = the bit
+        ROR     r2, 7           ; C = LAST; TXING now in bit 0
+        BCS     lastb
         SHL     r1, 1           ; C = CRC_RG(14)
         BES     q1
-        BCC     q3              ; bit 0, CRC_RG(14) 0
+        BCC     r3b             ; bit 0, CRC_RG(14) 0: no xor
         JMP     q2
-q1:     BCS     q3              ; bit 1, CRC_RG(14) 1
+q1:     BCS     r3b             ; bit 1, CRC_RG(14) 1: no xor
 q2:     ROR     r1, 8
         XORI    r1, 0x8B        ; xor 4599hex in bits 15 to 1 (8B32hex)
         ROR     r1, 8
         XORI    r1, 0x32
-q3:     IOR     r3, PINS
-        ANDI    r3, 0x40        ; LAST = uio[6]
-        BEQ     r3b
-        MOV     r1, r1          ; the last CRC bit: Z = the CRC matches
-        BNE     r3na            ; CRC error: no ACK
-        LD      r3, TXING
-        MOV     r3, r3
-        BNE     r3na            ; thread 0 sends this frame
+        JMP     r3b
+lastb:  SHL     r1, 1           ; the last CRC bit: the same step, then Z = the CRC matches
+        BES     lq1
+        BCC     lq3
+        JMP     lq2
+lq1:    BCS     lq3
+lq2:    ROR     r1, 8
+        XORI    r1, 0x8B
+        ROR     r1, 8
+        XORI    r1, 0x32
+lq3:    BNE     r3na            ; CRC error: no ACK (Z from XORI or SHL)
+        ROR     r2, 1           ; C = TXING
+        BCS     r3na            ; thread 0 sends this frame
         TADD    BT + BT - SP - 66 ; T = start of the ACK slot (this edge is SP + 66 cycles into the last CRC bit)
         OUT     TXB, 0          ; ACK slot
         TADD    BT
@@ -321,4 +331,3 @@ q3:     IOR     r3, PINS
 r3na:   PUSH.NB r1              ; CRC word: 0 = the CRC matches
         JMP     r3q
 TN:     .word   0
-TXING:  .word   0

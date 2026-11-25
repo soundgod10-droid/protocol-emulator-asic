@@ -336,7 +336,8 @@ class Thread:
                         deferred = []
             if self.due(rx_on_at):
                 rx_on_at = None
-                await self.set_len(1023)
+                if not self.hw_len:
+                    await self.set_len(1023)
                 await self.set_mode(MODE_RX)
                 self.ev("RXON")
             if feed:

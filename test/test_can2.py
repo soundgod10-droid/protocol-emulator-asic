@@ -612,11 +612,11 @@ async def rtl_case(dut, name, bt, sp, parts=("tx", "rx", "arb"), arb_bits=()):
         log.info(f"{label}: correct")
     if "rx" in parts:
         label = f"rtl {name} {rate:.0f} kbit/s BT {bt} SP {sp}, node -0.5 % to chip, delay {DELAY}"
-        node = node_for(bt, -5000, None, fx.NODE_FRAMES, rf.HOST_START)
+        node = node_for(bt, -5000, None, NODE_FRAMES, rf.HOST_START)
         bench = bench_for(node, label)
         await bench.run(rf.HOST_START + int(300 * bt))
-        await bench.collect(STRUCTURES[name][4], len(fx.NODE_FRAMES))
-        f = fault(name, bench, bench.m, node, node_frames=fx.NODE_FRAMES)
+        await bench.collect(STRUCTURES[name][4], len(NODE_FRAMES))
+        f = fault(name, bench, bench.m, node, node_frames=NODE_FRAMES)
         assert f is None, f"{label}: {f}; {bench.diag()}"
         await bench.finish(log)
         log.info(f"{label}: correct")

@@ -293,6 +293,8 @@ def negative_controls(name, bt, sp, lines, log):
         passed = noacks >= 1 and acks == 1 and good_seen and all(s == 0 for s in status) and all(c != 0 for c in bad_crc_words)
         if what == "wrong CRC":
             passed = passed and len(bad_crc_words) >= 1
+        # the good frame is acknowledged at its first attempt: the faulty frame left the receiver ready for the next SOF
+        passed = passed and list(nd.results) == ["no ack"] * nd.tries + ["ack"]
         ok += passed
         line = (f"{name} BT {bt} SP {sp} control {what}: node results {nd.results}, node errors {nd.errors[:2]}; chip "
                 f"frames {[(hex(fx.can_decode(b)['ident']) if len(b) >= 19 else '?', c) for b, c in rx]}; thread status "

@@ -39,14 +39,10 @@ tidle:  PULL    r3              ; M
         ST      r3, TN
         PULL    r0              ; first stream word
         TSYNC   24
-tw:     LDI     r2, 11          ; 11 windows of BT - 47 cycles (fw/can.s)
-tw1:    TADD    BT - 47
-        WAIT    RX, ANY, r3, TO, CT
-        BES     tw
-        DJNZ    r2, tw1
-        TADD    470             ; 11 x (BT - 47) + 470 = 11 BT - 47
-        WAIT    RX, ANY, r3, TO, CT
-        BES     tw
+tw:     TADD    BT + BT + BT + BT + BT + BT - 47 ; T = 11 BT - 47 after the last bus edge (or the start); two TADDs
+        TADD    BT + BT + BT + BT + BT  ; because one immediate holds at most 4,095 (fw/can4.s)
+        WAIT    RX, ANY, r3, TO, CT ; one WAIT for the whole 11 bit times; an edge restarts it (the windowed wait of
+        BES     tw              ; the first version hid edges in its re-issue gaps: fw/can4.s, test_can2_idle)
         TADD    44              ; SOF pin edge 11 bit times after the last bus edge
         LDI     r3, 1
         ST      r3, TXING       ; thread 2 must not ACK this frame

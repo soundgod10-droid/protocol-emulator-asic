@@ -56,7 +56,7 @@ SP_FRAC = 0.55
 STRUCTURES = {
     "S0": ("can.s", 2, {fx.P_TXA: 0, fx.P_TXB: 1}, 1, 1),
     "S3": ("can3.s", 3, {fx.P_TXA: 0, fx.P_TXB: 2, P_RAW: 1, P_RAWS: 1}, 2, 2),
-    "S4": ("can4.s", 4, {fx.P_TXA: 0, fx.P_TXB: 3, P_RAW: 1, P_RAWS: 1, P_BITS: 2, P_BIT: 2, P_LAST: 2}, 2, 3),
+    "S4": ("can4.s", 4, {fx.P_TXA: 0, fx.P_TXB: 3, P_RAW: 1, P_RAWS: 1, P_BITS: 2, P_BIT: 2, P_LAST: 2, P_TXING: 0}, 2, 3),
 }
 WHAT = {
     "S0": "fw/can.s, 2 threads: transmitter; receiver with resynchronization, destuffing, CRC, words and ACK",

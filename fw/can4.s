@@ -22,18 +22,18 @@
 ;   5 slots after that sample and not 13 (fw/can.s needs BT >= SP + 72 cycles on that path: 160 at a
 ;   55 % sample point, measured in test/test_can2.py).
 ;   Thread 1 synchronizes on each SOF edge (hard synchronization) and on each recessive-to-dominant
-;   edge up to SP - 24 cycles into a bit (resynchronization), samples the bus at the sample point SP,
-;   and gives the sampled bit to thread 2 after the sample point (RAW = the bit at SP + 16, RAWS
-;   changes at SP + 20). After 8 recessive bits in a row (ACK delimiter and EOF) the bus is idle: it waits for
-;   the next SOF edge with no timeout.
+;   edge up to SP - 24 cycles into a bit (resynchronization), samples the bus SP cycles after the
+;   bit's pin edge, and gives the sampled bit to thread 2 after the sample point (RAW = the bit at
+;   SP + 16, RAWS changes at SP + 20). After 8 recessive bits in a row (ACK delimiter and EOF) the bus
+;   is idle: it waits for the next SOF edge with no timeout.
 ;   Thread 2 takes each sampled bit at the RAWS edge, removes the stuff bits (the bit after 5 equal
-;   bits), gives each destuffed bit to thread 3 (BIT, BITS), collects the destuffed bits into host
-;   words, reads RTR and the DLC to find the last CRC bit, and marks that bit with LAST. No RAWS edge
-;   for 1.55 bit times ends the frame.
-;   Thread 3 takes each destuffed bit at the BITS edge, computes the CRC-15, and at the bit marked
-;   LAST sends a dominant ACK slot (an event at the start of the slot) when the CRC register is 0 and
-;   thread 0 does not send this frame. No BITS edge for 3 bit times ends the frame (a stuff bit makes
-;   a gap of 2 bit times).
+;   bits), gives each destuffed bit to thread 3 (BIT, BITS at the edge + 40), collects the destuffed
+;   bits into host words, reads RTR and the DLC to find the last CRC bit, and marks that bit with LAST.
+;   No RAWS edge for 1.55 bit times ends the frame.
+;   Thread 3 waits for the rising SOF strobe while idle, takes each destuffed bit at the BITS edge,
+;   computes the CRC-15, and at the bit marked LAST sends a dominant ACK slot (an event at the start of
+;   the slot) when the CRC register is 0 and TXING is 0. No BITS edge for 3 bit times ends the frame (a
+;   stuff bit makes a gap of 2 bit times).
 ;   Bit time BT and sample point SP in clock cycles are set with .equ when the host assembles the
 ;   file. Bosch CAN Specification 2.0 Part A: frame (pages 11 to 14), interframe space (19), stuffing
 ;   (22), bit monitoring (23), bit timing and synchronization (27 to 30).

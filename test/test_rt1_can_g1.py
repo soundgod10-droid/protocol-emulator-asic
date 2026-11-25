@@ -350,7 +350,8 @@ class Thread:
                 f = queue[0]
                 bits = frame_bits(f)[0]
                 wds, last = pack_words(bits)
-                await self.set_len(len(bits) - 1 + 15)           # identifier to the last CRC bit
+                if not self.hw_len:
+                    await self.set_len(len(bits) - 1 + 15)       # identifier to the last CRC bit
                 await self.iow(P_TXCTRL, (last % 16) | (1 << 5))
                 for i, w in enumerate(wds[:2]):
                     await self.iow(P_TXLAST if i == len(wds) - 1 else P_TXDATA, w)

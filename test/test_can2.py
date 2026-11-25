@@ -210,9 +210,9 @@ def case(name, bt, sp, delay=DELAY, node_ppm=0, node_sp=None, offsets=(0,), part
             if f:
                 return f"chip to node, phase {off}: {f}"
         if "rx" in parts:
-            bench, m, node = run(name, bt, sp, node_frames=fx.NODE_FRAMES, node_start=400 + off, **kw)
+            bench, m, node = run(name, bt, sp, node_frames=NODE_FRAMES, node_start=400 + off, **kw)
             bench.run(int(300 * bt))
-            f = fault(name, bench, m, node, node_frames=fx.NODE_FRAMES)
+            f = fault(name, bench, m, node, node_frames=NODE_FRAMES)
             if f:
                 return f"node to chip, phase {off}: {f}"
         arbs = []

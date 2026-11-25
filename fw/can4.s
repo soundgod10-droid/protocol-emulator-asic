@@ -86,14 +86,15 @@ tidle:  PULL    r3              ; M
         ST      r3, TN
         PULL    r0              ; first stream word
         TSYNC   24
-tw:     LDI     r2, 11          ; 11 windows of BT - 47 cycles: their ends move 47 cycles against the
-tw1:    TADD    BT - 47         ; bit grid at each window, so the bus edges (at bit ends) cannot keep
-        WAIT    RX, ANY, r3, TO, CT ; falling between two WAITs
-        BES     tw              ; a bus edge: T = its time; wait 11 quiet bit times from it
-        DJNZ    r2, tw1
-        TADD    470             ; 11 x (BT - 47) + 470 = 11 BT - 47
-        WAIT    RX, ANY, r3, TO, CT
-        BES     tw
+tw:     TADD    BT + BT + BT + BT + BT + BT - 47 ; T = 11 BT - 47 after the last bus edge (or the start), in two
+        TADD    BT + BT + BT + BT + BT  ; TADDs: one immediate holds at most 4,095, and 11 BT - 47 fits only for BT <= 376
+        WAIT    RX, ANY, r3, TO, CT ; one WAIT for the whole 11 bit times. A bus edge: T = its time, and BES tw issues
+        BES     tw              ; the WAIT again 17 to 20 cycles after the edge; the next edge comes at least BT - 6
+                                ; cycles later. (The first version waited in 11 windows of BT - 47 cycles and issued
+                                ; the WAIT again 17 to 20 cycles after each window end; an edge in that gap is not
+                                ; seen, docs/isa.md 6.3, and at BT 120 an edge exactly 5 bit times after a seen edge,
+                                ; every stuff bit after 5 equal bits, fell in it: a run of equal bits after it made a
+                                ; false bus idle inside another node's frame. test/test_can2.py test_can2_idle.)
         TADD    44              ; SOF pin edge 11 bit times after the last bus edge: the end of the
                                 ; intermission, when other waiting nodes start too (Part A page 19)
         OUT     TXING, 1        ; thread 3 must not ACK this frame (visible to it 8 cycles after the SOF)

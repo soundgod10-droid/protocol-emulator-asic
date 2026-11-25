@@ -427,12 +427,17 @@ def paths(name, bt, sp, part, delay=DELAY, node_ppm=0, off=0):
     lead, count, longest = {}, [0] * 4, {}
     ev0, ex0 = m._event_cycle, m._execute
 
-    def ev(th, c, t):
+    def ev(th, c, t):  # the smallest lead of each event instruction (thread, address)
         d = (t - c) & 0xFFFF
         d = d - 0x10000 if d & 0x8000 else d
-        if th.number not in lead or d < lead[th.number][0]:
-            lead[th.number] = (d, prog.source[th.pc][1].strip())
+        key = (th.number, th.pc)
+        if key not in lead or d < lead[key][0]:
+            lead[key] = (d, prog.source[th.pc][1].split(";")[0].strip())
         return ev0(th, c, t)
+
+    def smallest_leads(k, how_many=3):
+        items = sorted((d, src) for (t, _), (d, src) in lead.items() if t == k)
+        return ", ".join(f"{d} at '{src}'" for d, src in items[:how_many])
 
     def ex(th, w, c, s):
         k, op = th.number, w >> 12

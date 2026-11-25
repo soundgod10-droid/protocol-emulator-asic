@@ -313,10 +313,10 @@ module pe_slu #(
   wire [14:0] fld_s0   = c_ext3[9]  ? {6'd0, fld_sat, 1'b0} : {7'd0, fld_sat};
   wire [14:0] fld_s1   = c_ext3[10] ? {fld_s0[12:0], 2'b0} : fld_s0;
   wire [14:0] fld_s2   = c_ext3[11] ? {fld_s1[10:0], 4'b0} : fld_s1;
-  wire [15:0] fld_sum  = {6'd0, c_ext4[9:0]} + {1'b0, fld_s2};
+  wire [15:0] fld_sum  = {6'd0, c_ext0[9:0]} + {1'b0, fld_s2};
   wire        fld_zb_now = fld_zb || (fld_zbit && r_data);
-  wire [9:0]  fld_new  = fld_zb_now ? c_ext4[9:0] : ((fld_sum[15:10] != 6'd0) ? 10'd1023 : fld_sum[9:0]);
-  wire [9:0]  eop_len  = fld_v ? fld_len : (c_ext0[9:0] != 10'd0) ? c_ext0[9:0] : {4'd0, c_pat2[9:4]};
+  wire [9:0]  fld_new  = fld_zb_now ? c_ext0[9:0] : ((fld_sum[15:10] != 6'd0) ? 10'd1023 : fld_sum[9:0]);
+  wire [9:0]  eop_len  = fld_en ? fld_len : (c_ext0[9:0] != 10'd0) ? c_ext0[9:0] : {4'd0, c_pat2[9:4]};
   wire        rx_block = c_ext1[8] && m_eop_len && (m_code != C_CLK);
   wire        eop_by_len = m_eop_len && (rx_bits >= eop_len);     // the end by length (part of r_eop)
   wire [15:0] pat_mask = (pat_len == 4'd15) ? 16'hFFFF : ((16'd1 << (pat_len + 4'd1)) - 16'd1);

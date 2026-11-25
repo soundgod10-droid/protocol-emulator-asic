@@ -534,7 +534,7 @@ async def test_can2_trace(dut):
     lines = []
     node_f, chip_f = arb_frames(9)
     lines.append(trace("S4", bt, sp, node_for(bt, 0, None, node_f, 400), chip_frames=chip_f, lead_cycles=400 + 30 * bt,
-                       tail_cycles=20 * bt, delay=0))
+                       tail_cycles=20 * bt, delay=0, windows=((7300, 13000),)))
     good = dict(ident=0x3C1, data=[0xFF, 0x00, 0x0F])
     lines.append(trace("S4", bt, sp, FaultyNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
                                                 frames=[dict(ident=0x000, data=[0x00, 0x00], fault="stuff"), good], start=400),

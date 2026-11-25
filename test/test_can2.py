@@ -543,18 +543,15 @@ def trace(name, bt, sp, node, chip_frames=(), lead_cycles=0, tail_cycles=0, dela
 
 @cocotb.test(skip=GL)
 async def test_can2_trace(dut):
-    """Diagnostic traces of the two cases that the sweep of fw/can4.s reported: the arbitration lost at identifier
-    bit 9 with loop delay 0 (the node saw a bit error at its CRC delimiter), and the stuff-error control (the good
-    frame after the faulty one needed a second attempt); written to build/can2_trace.txt."""
-    bt, sp = BT_STD, sp_of(BT_STD)
+    """Diagnostic traces of the two cases that the sweep of fw/can4.s reports below BT 120: at BT 114 the arbitration
+    lost at identifier bit 10 with loop delay 0 (the chip lost twice), and at BT 108 the arbitration lost at
+    identifier bit 5 with loop delay 11 (the node saw a bit error at bit 42, tail 8); written to build/can2_trace.txt."""
     lines = []
-    node_f, chip_f = arb_frames(9)
-    lines.append(trace("S4", bt, sp, node_for(bt, 0, None, node_f, 400), chip_frames=chip_f, lead_cycles=400 + 30 * bt,
-                       tail_cycles=20 * bt, delay=0, windows=((7300, 13000),)))
-    good = dict(ident=0x3C1, data=[0xFF, 0x00, 0x0F])
-    lines.append(trace("S4", bt, sp, FaultyNode(bt, round(0.75 * bt), sjw=max(1, round(bt / 10)),
-                                                frames=[dict(ident=0x000, data=[0x00, 0x00], fault="stuff"), good], start=400),
-                       tail_cycles=700 * bt))
+    for bt, k, delay in ((BT_MARGIN, 10, 0), (108, 5, DELAY)):
+        sp = sp_of(bt)
+        node_f, chip_f = arb_frames(k)
+        lines.append(trace("S4", bt, sp, node_for(bt, 0, None, node_f, 400), chip_frames=chip_f,
+                           lead_cycles=400 + 30 * bt, tail_cycles=20 * bt, delay=delay))
     for line in lines:
         dut._log.info(line[:2000])
     os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)

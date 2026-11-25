@@ -72,7 +72,8 @@
         .equ    RAWS, UIO1      ; thread 1 to thread 2: changes at each sample
         .equ    BITS, UIO2      ; thread 2 to thread 3: changes at each destuffed bit
         .equ    BIT, UIO3       ; thread 2 to thread 3: the destuffed bit (bit 3 of PINS)
-        .equ    LAST, UIO6      ; thread 2 to thread 3: 1 with the last CRC bit
+        .equ    LAST, UIO6      ; thread 2 to thread 3: 1 with the last CRC bit (bit 6 of PINS)
+        .equ    TXING, UIO7     ; thread 0 to thread 3: 1 while thread 0 sends (bit 7 of PINS)
         .equ    BT, 120         ; bit time in cycles (500 kbit/s at 60 MHz)
         .equ    SP, 66          ; sample point after the start of the bit (55 %)
 

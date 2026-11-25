@@ -451,10 +451,10 @@ def paths(name, bt, sp, part, delay=DELAY, node_ppm=0, off=0):
 
     m._event_cycle, m._execute = ev, ex
     bench.run(int(300 * bt))
-    return (f"{name} BT {bt} SP {sp} {part} delay {delay} node {node_ppm / 1e4:+.1f} % phase {off}: smallest event lead "
-            + "; ".join(f"thread {k}: {d} at '{src}'" for k, (d, src) in sorted(lead.items()))
+    return (f"{name} BT {bt} SP {sp} {part} delay {delay} node {node_ppm / 1e4:+.1f} % phase {off}: smallest event leads "
+            + "; ".join(f"thread {k}: {smallest_leads(k)}" for k in range(n))
             + " | most instructions between two WAITs "
-            + "; ".join(f"thread {k}: {c} before '{src}'" for k, (c, src) in sorted(longest.items()) if k > 0)
+            + "; ".join(f"thread {k}: {c} before '{src.split(';')[0].strip()}'" for k, (c, src) in sorted(longest.items()) if k > 0)
             + f" | status {[m.threads[t].status for t in range(n)]}")
 
 

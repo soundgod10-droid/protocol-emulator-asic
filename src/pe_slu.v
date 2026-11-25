@@ -289,17 +289,18 @@ module pe_slu #(
   wire        ck_lastb;             // clocked mode: last sample of an edge-started frame (LTC[10])
 
   wire [3:0]  pat_len  = c_pat2[3:0];
-  // End of frame by a length field (EXT3, EXT4): the length once the field is in, else EXT0's length.
+  // End of frame by a length field (EXT2[11:9], EXT3): open until the field is in, then EXT0's base plus the field.
   reg  [7:0]  fld;                  // the field's bits received so far (first bit on the line in the top position)
+  reg         fld_act;              // inside the field
   reg         fld_zb;               // the zero bit was received as 1
-  reg  [9:0]  fld_len;              // base + (field << shift), or the base alone with the zero bit
-  reg         fld_v;                // fld_len is valid
-  wire        fld_en   = (SPEC == 0 || GEN != 0) && c_ext3[12];
-  wire [9:0]  fld_last = {4'd0, c_ext3[5:0]} + {7'd0, c_ext3[8:6]};        // data bit index of the field's last bit
-  wire        fld_bit  = fld_en && r_data_v && (rx_bits >= {4'd0, c_ext3[5:0]}) && (rx_bits <= fld_last);
-  wire        fld_end  = fld_bit && (rx_bits == fld_last);
-  wire        fld_zbit = fld_en && c_ext3[14] && r_data_v && (rx_bits == {4'd0, c_ext4[15:10]});
-  wire [7:0]  fld_full = {fld[6:0], r_data};
+  reg  [9:0]  fld_len;              // 1,023 (open) until the field is in, then base + (field << shift) or the base alone
+  wire        fld_en    = (SPEC == 0 || GEN != 0) && c_ext2[10];
+  wire [9:0]  fld_last  = {4'd0, c_ext3[5:0]} + {7'd0, c_ext3[8:6]};       // data bit index of the field's last bit
+  wire        fld_first = fld_en && r_data_v && (rx_bits == {4'd0, c_ext3[5:0]});
+  wire        fld_bit   = fld_en && r_data_v && (fld_act || fld_first);
+  wire        fld_end   = fld_bit && (rx_bits == fld_last);
+  wire        fld_zbit  = fld_en && c_ext2[9] && r_data_v && (rx_bits == {4'd0, c_ext2[8:3]});
+  wire [7:0]  fld_full  = {fld[6:0], r_data};
   function [7:0] f_pow2(input [2:0] w);                                   // 2^w as a decoder (no shift cell)
     case (w)
       3'd0: f_pow2 = 8'd1;  3'd1: f_pow2 = 8'd2;  3'd2: f_pow2 = 8'd4;  3'd3: f_pow2 = 8'd8;

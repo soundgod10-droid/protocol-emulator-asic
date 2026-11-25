@@ -563,6 +563,14 @@ async def test_can2_trace(dut):
 
 
 @cocotb.test(skip=GL)
+async def test_can2_whole_std(dut):
+    """The whole criterion set of fw/can4.s at BT 120 alone (the sweep runs it too), for a quick check."""
+    f = full_set("S4", BT_STD, sp_of(BT_STD), arb_bits=range(12))
+    dut._log.info(f"S4 BT {BT_STD} whole set: {'correct' if f is None else f}")
+    assert f is None, f
+
+
+@cocotb.test(skip=GL)
 async def test_can2_controls(dut):
     """The two negative controls of fw/can4.s at BT 120 alone (the sweep runs them too), for a quick check."""
     lines = []

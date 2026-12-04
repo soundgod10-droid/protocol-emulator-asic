@@ -6,7 +6,7 @@
 `default_nettype none
 
 // unreach_fv: formal wrapper of one line-helper copy for the unreachability proofs of coverage points
-// (coverage/exclusions.csv, formal/unreach/instrument.py).
+// (formal/unreach/instrument.py and run.py --prune, which derive the exclusion list in the coverage workflow).
 //
 // What it does:
 //   It instantiates an instrumented copy of src/pe_slu.v (written by instrument.py: an assertion that fails

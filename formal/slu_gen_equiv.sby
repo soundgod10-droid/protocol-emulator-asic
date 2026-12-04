@@ -5,7 +5,9 @@
 # flattened units; the general unit's bit-monitor history (tx_bidx, tx_hist, mon_age, mon_bit), which the dedicated
 # form keeps at 0, is not paired (blacklist): no output reads it while EXT1 is 0. The configuration words that the
 # filter keeps constant (the F_* values of SPEC 1, the fixed bits of MODE and LTC, TXPER[15:8] = 0, EXT0 to EXT2 = 0,
-# the prescaler) and the invariant TXPER[7:0] != 0 are stated as equiv_add constants on the gold side, so that the
+# the prescaler) and the invariant TXPER[7:0] != 0 are stated as equiv_add constants (on the gold side where the
+# dedicated form has the register, on the gate side for EXT0 to EXT3 and the prescaler, which only the general unit
+# has: the dedicated form reads them as constant 0), so that the
 # induction does not start from a configuration the filter cannot reach; equiv_induct proves them like every other
 # cell. equiv_status -assert fails the job if one pair is not proved. The tooth slu_gen_equiv_mut (SLU_GEN_EQUIV_FREE)
 # gives the general unit the whole MODE word and must fail.

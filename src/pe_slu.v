@@ -159,6 +159,12 @@ module pe_slu #(
   //         width 4, shift 3, saturation 8, zero bit RTR at 11; a frame length field or a word count of any header)
   reg [15:0] c_ext0, c_ext1, c_ext2, c_ext3;
   reg [4:0]  cfg_adr;
+  // The general form writes every configuration word. The dedicated forms (SPEC 1 or 2 with GEN 0) never write
+  // EXT0 to EXT3, so they read the two words that the shared logic uses as the constant 0: synthesis and the
+  // proofs then see no EXT register in those forms (EXT2 and EXT3 are read only under GENF below).
+  localparam GENF = (SPEC == 0) || (GEN != 0);
+  wire [15:0] ext0 = GENF ? c_ext0 : 16'd0;
+  wire [15:0] ext1 = GENF ? c_ext1 : 16'd0;
 
   localparam C_NRZ = 2'd0, C_NRZI = 2'd1, C_MAN = 2'd2, C_CLK = 2'd3;
   wire [1:0] m_code    = c_mode[1:0];

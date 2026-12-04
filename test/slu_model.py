@@ -143,6 +143,7 @@ class SluModel:
         self.c_sel, self.c_pa, self.c_ra, self.c_crcb = 0xFFFF, f["pa"], f["ra"], f["crcb"]
         self.c_crcw, self.c_tail, self.c_lta, self.c_ltb = f["crcw"], f["tail"], f["lta"], f["ltb"]
         self.c_ltc, self.c_sq, self.c_lp, self.cfg_adr = f["ltc"], f["sq"], f["lp"], 0
+        self.c_ext0 = self.c_ext1 = self.c_ext2 = self.c_ext3 = 0
         self.evmask = self.sticky = self.tstamp = 0
         self.din_f2 = self.din_f3 = self.din_r1 = self.din_r2 = 0
         self.din_prev = self.q_cnt = self.carrier = self.sq_gap = self.sq_good = self.lp_w = 0

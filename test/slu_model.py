@@ -796,6 +796,9 @@ class _Ports:
 
 
 PIN_HDRV, PIN_HETH = 1 << 4, 1 << 5    # pin configuration word (docs/host_port.md): helper drive, 10BASE-Te helper
+# The two line units of the chip as pe_proc.v instantiates them: helper select 0 ("usb") is the general unit with the
+# USB helper's reset values (pe_slu SPEC 1, GEN 1, DDR_EN 0, KI_EN 0); helper select 1 ("eth") the 10BASE-Te helper.
+CHIP_FORMS = {"usb": dict(spec=SPEC_USB, gen=True, ddr_en=False, ki_en=False), "eth": dict(spec=SPEC_ETH)}
 
 
 class HelperChip(pe_model.PeModel):

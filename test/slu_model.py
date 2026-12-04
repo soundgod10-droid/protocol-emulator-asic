@@ -237,7 +237,7 @@ class SluModel:
         c_mode, c_sel, c_ltc, c_pat2, c_crcw = o["c_mode"], o["c_sel"], o["c_ltc"], o["c_pat2"], o["c_crcw"]
         c_txper, cb = o["c_txper"], o["c_crcb"]
         m_code = c_mode & 3
-        m_ddr = (c_mode >> 2) & 1
+        m_ddr = (c_mode >> 2) & 1 if self.ddr_en else 0
         m_rx = (c_mode >> 3) & 1
         m_stuff = (c_mode >> 4) & 1
         m_ones = (c_mode >> 5) & 1

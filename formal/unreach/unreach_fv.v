@@ -46,7 +46,10 @@ module unreach_fv #(
   wire        tx_oe, ev;
   pe_slu #(
       .FULL(FULL),
-      .SPEC(SPEC)
+      .SPEC(SPEC),
+      .GEN(GEN),
+      .DDR_EN(DDR_EN),
+      .KI_EN(KI_EN)
   ) u_slu (
       .clk     (clk),
       .rst_n   (rst_n),

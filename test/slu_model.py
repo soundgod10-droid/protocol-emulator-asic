@@ -125,9 +125,12 @@ def _loop_step(x, xprev, allow, th, ii, nacc, nedge, init, decided, k):
 class SluModel:
     """One line helper (pe_slu SPEC 1: USB low speed, FULL 0; SPEC 2: 10BASE-Te, FULL 1)."""
 
-    def __init__(self, spec):
+    def __init__(self, spec, gen=False, ddr_en=True, ki_en=True):
+        """spec: the reset values (SPEC 1 or 2 of pe_slu.v). gen: the general unit with those reset values (pe_slu
+        GEN 1: every configuration word writable); ddr_en, ki_en: the DDR_EN and KI_EN parameters. The general
+        unit's EXT words 21 to 24 are stored but not modelled: a write of a value other than 0 stops the run."""
         assert spec in (SPEC_USB, SPEC_ETH)
-        self.spec = spec
+        self.spec, self.gen, self.ddr_en, self.ki_en = spec, gen, ddr_en, ki_en
         self.full = 1 if spec == SPEC_ETH else 0
         self.f = {k: v[spec - 1] for k, v in F.items()}
         self.reset()

@@ -186,6 +186,20 @@ class Netlists:
         _c, f, line, *_ = parse_toggle(pid)
         return self.lines[f][line - 1].strip() if 0 < line <= len(self.lines[f]) else None
 
+    def relocate(self, pid, source):
+        """The point id with the line that holds `source` today: unchanged if the text is still on its line, else
+        the one line with that text (None if the text is on no line or on several), so that a row written for an
+        older copy of the file follows a moved declaration."""
+        copy, f, line, *rest = pid.split(":", 5)
+        src = source.strip()
+        lines = self.lines[f]
+        if not (0 < int(line) <= len(lines) and lines[int(line) - 1].strip() == src):
+            hits = [k + 1 for k, t in enumerate(lines) if t.strip() == src]
+            if len(hits) != 1:
+                return None
+            line = str(hits[0])
+        return ":".join([copy, f, line] + rest)
+
 
 def read_rows(path):
     if not path or not os.path.isfile(path):

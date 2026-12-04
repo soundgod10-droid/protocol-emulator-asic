@@ -375,7 +375,22 @@ class SluModel:
             ca = o["cfg_adr"]
             if ca == 8:
                 self.c_sel = wd
-            if spec == SPEC_USB:
+            if self.gen:
+                name = GEN_WORDS.get(ca)
+                if name == "c_pa_lo":
+                    self.c_pa = (self.c_pa & 0xFFFF0000) | wd
+                elif name == "c_pa_hi":
+                    self.c_pa = (self.c_pa & 0xFFFF) | (wd << 16)
+                elif name == "c_ra_lo":
+                    self.c_ra = (self.c_ra & 0xFFFF0000) | wd
+                elif name == "c_ra_hi":
+                    self.c_ra = (self.c_ra & 0xFFFF) | (wd << 16)
+                elif name is not None:
+                    setattr(self, name, wd)
+                if ca >= 21 and wd != 0:
+                    raise pe_model.ModelError(f"configuration word {ca} = 0x{wd:04X}: the EXT words of the general "
+                                              f"line unit are not modelled (slu_model.SluModel)")
+            elif spec == SPEC_USB:
                 if ca == 0:
                     self.c_mode = (self.f["mode"] & ~0x021B) | (wd & 0x021B)
                 elif ca == 1:

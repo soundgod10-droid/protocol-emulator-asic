@@ -1,8 +1,15 @@
 """Instrumented copies of the line-helper RTL for the unreachability proofs of coverage points.
 
-Usage: python formal/unreach/instrument.py [--exclusions coverage/exclusions.csv] [--teeth formal/unreach/teeth.csv]
-                                           [--holes coverage_holes.csv --mode cover] [--src src]
+Usage: python formal/unreach/instrument.py [--holes coverage_holes.csv] [--mode prove|cover] [--drop dropped.txt]
+                                           [--teeth formal/unreach/teeth.csv] [--exclusions list.csv] [--src src]
                                            [--out formal/unreach/build]
+
+The exclusion list is derived in the coverage workflow (formal/unreach/run.py --prune): --holes takes the chip's
+not-hit line and branch points (coverage/scope.py --holes) and writes one job per copy (unreach_usb, unreach_eth,
+unreach_loop_usb, unreach_loop_eth in prove mode; triage_<copy> bounded cover jobs in cover mode), leaving out the
+points of --drop. A hole whose source line moved since the coverage run is found again by its text (one line with
+that text), else it is skipped; a point this script cannot instrument is skipped as well (both are printed). Without
+--holes the rows of --exclusions and --teeth are the points, and a stale or uninstrumentable row is an error.
 
 A coverage point leaves the chip figure (coverage/scope.py) only with a proof that the chip cannot reach it.
 For each proof job named in the exclusion file (column proof; several jobs joined by +), this script writes

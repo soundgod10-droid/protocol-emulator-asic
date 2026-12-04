@@ -79,8 +79,10 @@ def invariants():
                    if r in SPEC1_MASK else "assert (c_%s == F_%s);" % (r, r.upper()) for r in CFG)
     # Without FULL the transmitter never enters T_JAM (only a collision, under FULL, does): needed by the
     # induction, which may start in any state.
-    return ("always @* begin if (SPEC == 2) begin %s end if (SPEC == 1) begin %s end if (!FULL) assert (tx_st != T_JAM); "
-            "end " % (eq2, eq1))
+    # The chip's helper select 0 is the general unit (SPEC 1 with GEN 1): every word is writable, so it has no
+    # configuration invariant; the masked form holds for a dedicated SPEC 1 helper (GEN 0) only.
+    return ("always @* begin if (SPEC == 2) begin %s end if (SPEC == 1 && GEN == 0) begin %s end "
+            "if (!FULL) assert (tx_st != T_JAM); end " % (eq2, eq1))
 
 
 class Source:

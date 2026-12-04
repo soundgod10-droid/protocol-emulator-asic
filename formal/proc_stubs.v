@@ -55,7 +55,10 @@ endmodule
 
 module pe_slu #(
     parameter FULL = 0,
-    parameter SPEC = 0
+    parameter SPEC = 0,
+    parameter GEN = 0,
+    parameter DDR_EN = 1,
+    parameter KI_EN = 1
 ) (
     input  wire        clk,
     input  wire        rst_n,

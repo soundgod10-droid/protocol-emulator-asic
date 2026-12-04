@@ -300,7 +300,7 @@ module pe_slu #(
   reg         fld_act;              // inside the field
   reg         fld_zb;               // the zero bit was received as 1
   reg  [9:0]  fld_len;              // 1,023 (open) until the field is in, then base + (field << shift) or the base alone
-  wire        fld_en    = (SPEC == 0 || GEN != 0) && c_ext2[10];
+  wire        fld_en    = GENF && c_ext2[10];
   wire [9:0]  fld_last  = {4'd0, c_ext3[5:0]} + {7'd0, c_ext3[8:6]};       // data bit index of the field's last bit
   wire        fld_first = fld_en && r_data_v && (rx_bits == {4'd0, c_ext3[5:0]});
   wire        fld_bit   = fld_en && r_data_v && (fld_act || fld_first);

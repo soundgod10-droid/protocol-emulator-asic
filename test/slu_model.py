@@ -743,7 +743,8 @@ class SluModel:
             mid = half if manch else 0
             tdec = ((n << 10) + (n << 11) - 2048) if manch else (half - 2048)
             k = (none, half, mid, tdec, -2048 - mid, (c2 & 63) << 12, ((c2 >> 6) & 63) << 12, c3 & 63,
-                 c1 & 63, (c1 >> 6) & 63, (c0 >> 6) & 7, (c0 >> 9) & 7, (c0 >> 12) & 7, (c2 >> 12) & 1,
+                 c1 & 63, (c1 >> 6) & 63, (c0 >> 6) & 7, (c0 >> 9) & 7, (c0 >> 12) & 7,
+                 ((c2 >> 12) & 1) if self.ki_en else 0,
                  (c1 >> 12) & 15, (c2 >> 13) & 3)
             regs = (o["lp_th"], o["lp_ii"], o["lp_nacc"], o["lp_nedge"], o["lp_init"], o["lp_dec"])
             xp = o["lp_xprev"]

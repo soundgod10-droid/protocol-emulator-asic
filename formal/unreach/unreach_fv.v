@@ -18,7 +18,12 @@
 //   in the chip.
 
 module unreach_fv #(
-    parameter SPEC = 2
+    parameter SPEC = 2,
+    // The chip's forms (src/pe_proc.v): helper select 0 is the general unit with the USB reset values (SPEC 1,
+    // GEN 1, DDR_EN 0, KI_EN 0), helper select 1 the dedicated 10BASE-Te helper (SPEC 2, FULL 1).
+    parameter GEN = (SPEC == 1) ? 1 : 0,
+    parameter DDR_EN = (SPEC == 1) ? 0 : 1,
+    parameter KI_EN = (SPEC == 1) ? 0 : 1
 ) (
     input wire        clk,
     input wire        rst_n,

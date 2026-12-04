@@ -878,7 +878,7 @@ module pe_slu #(
           if (mon_mis) begin                                // bit monitor: the line differs from the sent bit
             tx_st <= T_IDLE;
             // sent bit index rx_bits + 1 inside the arbitration field with a recessive bit sent: arbitration lost
-            if ((rx_bits + 10'd1 < {4'd0, c_ext1[15:10]}) && mon_bit) sticky[13] <= 1'b1;
+            if ((rx_bits + 10'd1 < {4'd0, ext1[15:10]}) && mon_bit) sticky[13] <= 1'b1;
             else                                                       sticky[14] <= 1'b1;   // bit error
           end
         end

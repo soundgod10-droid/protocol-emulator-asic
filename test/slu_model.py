@@ -812,7 +812,7 @@ class HelperChip(pe_model.PeModel):
                  helper_cfg=None, helpers=("usb", "eth"), prestart_now=(0xFFFD, 0xFFFE, 0xFFFF)):
         cfg = list(helper_cfg) if helper_cfg is not None else [None] * pe_model.N_OUT
         self.helper_cfg = [None if w is None else (bool(w & PIN_HETH), (w >> 6) & 7) for w in cfg]
-        self.helpers = {name: SluModel(SPEC_USB if name == "usb" else SPEC_ETH) for name in helpers}
+        self.helpers = {name: SluModel(**CHIP_FORMS[name]) for name in helpers}
         for p, hc in enumerate(self.helper_cfg):
             if hc is not None and ("eth" if hc[0] else "usb") not in self.helpers:
                 raise ValueError(f"pin {p} selects a helper that this run does not model")

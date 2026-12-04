@@ -1,7 +1,8 @@
-point,cond,reason
-eth:pe_slu.v:210:11:line:case,(c_ltc[5:4] == 2'd1) || (c_ltc[7:6] == 2'd1),case item 2'd1 of the function cond_hold; its only calls are ca_hold = cond_hold(c_ltc[5:4] ...) and cb_hold = cond_hold(c_ltc[7:6] ...)
-eth:pe_slu.v:211:11:line:case,(c_ltc[5:4] == 2'd2) || (c_ltc[7:6] == 2'd2),case item 2'd2 of cond_hold; calls as above
-eth:pe_slu.v:212:7:line:case,(c_ltc[5:4] == 2'd3) || (c_ltc[7:6] == 2'd3),default item of cond_hold (c = 3); calls as above
-usb:pe_slu.v:211:11:line:case,(c_ltc[5:4] == 2'd2) || (c_ltc[7:6] == 2'd2),case item 2'd2 of cond_hold; calls as above
-usb:pe_slu.v:212:7:line:case,(c_ltc[5:4] == 2'd3) || (c_ltc[7:6] == 2'd3),default item of cond_hold (c = 3); calls as above
-loop:pe_slu_loop.v:88:18:branch:cond_then,kp0[0] || kp1[0] || kp2[0] || ki_sh[0],then arm of s[0] in f_rsra of pe_slu_loop_step; its calls are f_rsra(eps; {1'b0; kp}) with kp one of kp0 kp1 kp2 and f_rsra(eps; ki_sh): s[0] = 1 needs one of these bits (a necessary condition: proving it never holds proves the arm unreachable)
+point,source,cond,reason
+eth:pe_slu.v:233:11:line:case,"2'd1:    cond_hold = (ls == 2'b01);",(c_ltc[5:4] == 2'd1) || (c_ltc[7:6] == 2'd1),case item 2'd1 of the function cond_hold; its only calls are ca_hold = cond_hold(c_ltc[5:4] ...) and cb_hold = cond_hold(c_ltc[7:6] ...). The row is found by copy; file; kind; comment and source text (the line may move)
+eth:pe_slu.v:234:11:line:case,"2'd2:    cond_hold = (ls == 2'b10);",(c_ltc[5:4] == 2'd2) || (c_ltc[7:6] == 2'd2),case item 2'd2 of cond_hold; calls as above
+eth:pe_slu.v:235:7:line:case,"default: cond_hold = ~de;",(c_ltc[5:4] == 2'd3) || (c_ltc[7:6] == 2'd3),default item of cond_hold (c = 3); calls as above
+usb:pe_slu.v:233:11:line:case,"2'd1:    cond_hold = (ls == 2'b01);",(c_ltc[5:4] == 2'd1) || (c_ltc[7:6] == 2'd1),case item 2'd1 of cond_hold; calls as above
+usb:pe_slu.v:234:11:line:case,"2'd2:    cond_hold = (ls == 2'b10);",(c_ltc[5:4] == 2'd2) || (c_ltc[7:6] == 2'd2),case item 2'd2 of cond_hold; calls as above
+usb:pe_slu.v:235:7:line:case,"default: cond_hold = ~de;",(c_ltc[5:4] == 2'd3) || (c_ltc[7:6] == 2'd3),default item of cond_hold (c = 3); calls as above
+loop:pe_slu_loop.v:91:18:branch:cond_then,"r = s[0] ? {r[20], r[20:1]} : r;",kp0[0] || kp1[0] || kp2[0] || ki_sh[0],then arm of s[0] in f_rsra of pe_slu_loop_step; its calls are f_rsra(eps; {1'b0; kp}) with kp one of kp0 kp1 kp2 and f_rsra(eps; ki_sh): s[0] = 1 needs one of these bits (a necessary condition: proving it never holds proves the arm unreachable)

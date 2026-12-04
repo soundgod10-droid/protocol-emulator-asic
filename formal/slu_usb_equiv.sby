@@ -21,6 +21,10 @@ proc
 flatten
 cd slu_equiv_old
 connect -set uadr u.cfg_adr
+# the f49819e helper instantiates pe_slu_loop without its later ports: the fixed values of that commit's loop
+connect -set u.u_loop.sp 6'b000000
+connect -set u.u_loop.fall_only 1'b0
+connect -set u.u_loop.step 1'b1
 cd slu_equiv_new
 connect -set uadr u.cfg_adr
 cd ..

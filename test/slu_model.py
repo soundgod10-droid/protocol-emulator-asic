@@ -728,7 +728,7 @@ class SluModel:
         self.tx_line_q = tx_line
         self.tx_lead = 1 if tx_go else 0
         self.tx_st = n_st
-        self.tx_tmr = (n_tmr & 0xFF) if spec == SPEC_USB else n_tmr
+        self.tx_tmr = (n_tmr & 0xFF) if (spec == SPEC_USB and not self.gen) else n_tmr   # 8-bit TXPER: dedicated USB form only
 
         # ---------------- receive loop (pe_slu_loop) ----------------
         if not o["lp_en"]:

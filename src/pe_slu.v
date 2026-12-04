@@ -467,7 +467,7 @@ module pe_slu #(
   reg  [3:0] tx_hist;                                        // the last 4 of them, newest in bit 0
   wire [9:0] mon_age = tx_bidx - rx_bits - 10'd2;
   wire       mon_bit = tx_hist[mon_age[1:0]];
-  wire       mon_mis = c_ext1[0] && (tx_st == T_DATA || tx_st == T_CRC) && r_data_v && (m_code != C_CLK) &&
+  wire       mon_mis = ext1[0] && (tx_st == T_DATA || tx_st == T_CRC) && r_data_v && (m_code != C_CLK) &&
                        (mon_age < 10'd4) && (r_data != mon_bit);
   wire tx_take_go   = tx_go && !tx_pulse && !(FULL && jabber) && (tx_cnt != 2'd0);
   wire tx_take_bit  = (t_kind == K_LOAD);

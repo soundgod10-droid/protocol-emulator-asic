@@ -42,6 +42,12 @@ F = {
     "ltc": (0x0044, 0x0000), "sq": (0x0000, 0x4403), "lp": (0x0000, 0x6302),
 }
 
+# Configuration words of the general unit (GEN 1): CFGADR index to the register it writes whole.
+GEN_WORDS = {0: "c_mode", 1: "c_txper", 2: "c_loop0", 3: "c_loop1", 4: "c_loop2", 5: "c_loop3", 6: "c_pat", 7: "c_pat2",
+             8: "c_sel", 9: "c_pa_lo", 10: "c_pa_hi", 11: "c_ra_lo", 12: "c_ra_hi", 13: "c_crcb", 14: "c_crcw",
+             15: "c_tail", 16: "c_lta", 17: "c_ltb", 18: "c_ltc", 19: "c_sq", 20: "c_lp", 21: "c_ext0", 22: "c_ext1",
+             23: "c_ext2", 24: "c_ext3"}
+
 R_OFF, R_HUNT, R_DATA, R_EOPW, R_RST = 0, 1, 2, 3, 4
 T_IDLE, T_ARM, T_DATA, T_CRC, T_TAIL1, T_TAIL2, T_PULSE, T_JAM = 0, 1, 2, 3, 4, 5, 6, 7
 K_NONE, K_STUFF, K_DATA, K_LOAD, K_CRC, K_JAM, K_END, K_UNDER = 0, 1, 2, 3, 4, 5, 6, 7

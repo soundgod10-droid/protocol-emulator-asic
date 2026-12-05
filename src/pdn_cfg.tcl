@@ -283,7 +283,9 @@ proc macro_pdn_columns { block layer macros_var keys_var } {
 # Any other report, and any report the parser cannot read, stops the step. The
 # flow's own counter (design__power_grid_violation__count) still counts the
 # accepted reports, so ERROR_ON_PDN_VIOLATIONS is false in config.json and this
-# check is the fatal one.
+# check is the fatal one. The flow's IR-drop step (OpenROAD.IRDropReport) runs
+# the same connectivity check and stops on the same reports (run 47511930500),
+# so RUN_IRDROP_REPORT is false in config.json too.
 proc macro_pdn_grid_check { net_name } {
     set block [ord::get_db_block]
     set dbu [$block getDbUnitsPerMicron]

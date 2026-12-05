@@ -69,7 +69,10 @@
         .equ ACKT, 68            ; ACK bit start after the end-of-frame stamp
         .equ ACKRD, 100          ; ACK slot read of the own frame after its stamp
         .equ RXOFFT, 200         ; receiver off after an end of frame
-        .equ ARMT, 140           ; the own frame is armed this long before its start
+        .equ ARMT, 200           ; the own frame is armed this long before its start: the arm code is about 33 slots
+                                 ; (132 cycles) for a 3-word frame, so the TXTIME write keeps a lead of 60 cycles or
+                                 ; more (with 140 the lead was 4 to 8 cycles and the unit set TXLATE: the frame started
+                                 ; 4 cycles after the write, test_rt1_can_g1_chip_arb)
 
         .org 0
 start:  NOW  r1

@@ -1,9 +1,9 @@
-# Line helpers: USB low speed and 10BASE-Te
+# Line helpers: the general serial line unit and the 10BASE-Te helper
 
 | Item | Value |
 |---|---|
 | Document | docs/helpers.md |
-| Status | Implemented in the RTL (src/pe_slu.v, src/pe_slu_loop.v; two instances in src/pe_proc.v). Tested as units (test/test_slu.py test_slu_*) and in the chip with firmware (test_slu_chip_*). |
+| Status | Implemented in the RTL (src/pe_slu.v, src/pe_slu_loop.v; two instances in src/pe_proc.v: the general serial line unit on helper select 0, which after reset is the USB low-speed helper, and the dedicated 10BASE-Te helper on select 1). Tested as units (test/test_slu.py test_slu_*, test/test_rt1_can_g1.py, test/test_rt1_outside.py) and in the chip with firmware (test_slu_chip_*, test/test_rt1_can_g1_chip.py). |
 | Language | ASD-STE100. Signal names, port names and file names are technical names. |
 
 ## 1 Purpose

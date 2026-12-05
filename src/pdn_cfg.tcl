@@ -35,7 +35,8 @@
 # and their status is restored before anything is written. Then a check stops
 # the step if a stripe over a macro is not inside supply columns of its own net,
 # or if a macro supply pin has no stripe, and check_power_grid runs on every
-# supply net.
+# supply net with one accepted kind of report, a stripe across the break between
+# two pins of its own net (macro_pdn_grid_check).
 #
 # Geometry (macro LEF, 512x16 and 1024x16 have the same column positions):
 # VDD!/VDDARRAY! columns 2.81 um wide at local x 4.26 + 11.24 k, VSS! at

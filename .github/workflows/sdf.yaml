@@ -12,6 +12,7 @@ name: sdf
 #   p1, p2   test_rtl_fw parts 1 and 2 (GL_PART)            p3   test_slu (line-helper chip tests)
 #   p3u      test_usb_dev enumerate, errors, hid           p4   test_usb_dev drift     p5   test_usb_dev suspend
 #   p6       test_eth_dev rx, tx, collision                p7   test_eth_dev link      p8   test_eth_dev nlp_period
+#   can_g1   test_rt1_can_g1_chip (the CAN 2.0A node of fw/can_g1.s on the general line unit; not in the default list)
 # Controls and shmoo, slow corner only:
 #   macro_control    macro read delay x 3 (beyond one clock period): test_core_alu_flags must fail (lockstep with
 #                    the model; every instruction fetch uses the program macro's data at the next clock edge;

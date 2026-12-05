@@ -208,6 +208,8 @@ s_for:  LDI  r1, 1
         LDI  r1, 0
         IOW  r1, TXLAST          ; ... the dominant bit, in the buffer before the end of the frame
 bf0:    LDI  r2, 0x40            ; CRCA_OK, for the test at the end of the frame
+        LDI  r0, CFGT
+        LDX  r3, [r0]            ; r3 = MODE with the receiver off, written at the end of the frame
 
 ; ---- a frame of another node on the bus. The end of frame is found within 16 cycles and the ACK start is
 ; written within 60 cycles of the stamp (IOR, MOV, ANDI, BEQ, ANDI, BNE, TST, BEQ, IOR, ADDI, IOW: 11 slots

@@ -79,7 +79,10 @@ async def test_rt1_unreach_local(dut):
         w.writerows(rows)
     sby = shutil.which("sby") or shutil.which("yowasp-sby")
     yosys = shutil.which("yosys") or shutil.which("yowasp-yosys")
-    env = dict(os.environ, SBY=sby or "sby")
+    # cocotb's embedded interpreter sets PYTHONHOME and PYTHONPATH of its venv; the yowasp launchers (another Python)
+    # stop with "SRE module mismatch" when they inherit them
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
+    env["SBY"] = sby or "sby"
     out = []
 
     def run(*cmd):

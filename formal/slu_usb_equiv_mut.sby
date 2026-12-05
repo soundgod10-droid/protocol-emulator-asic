@@ -15,16 +15,20 @@ read_verilog -sv pe_slu_loop.v pe_slu.v
 read_verilog -sv -D SLU_EQUIV_MODE_FREE slu_usb_equiv_fv.v
 hierarchy -check
 proc
+# the f49819e helper's loop ports sp, fall_only and step, tied at the cell before the flatten (as slu_usb_equiv.sby)
+cd slu_equiv_old
+cd u
+connect -port u_loop sp 6'b000000
+connect -port u_loop fall_only 1'b0
+connect -port u_loop step 1'b1
+cd ..
 flatten
 cd slu_equiv_old
 connect -set uadr u.cfg_adr
-connect -set u.u_loop.sp 6'b000000
-connect -set u.u_loop.fall_only 1'b0
-connect -set u.u_loop.step 1'b1
 cd slu_equiv_new
 connect -set uadr u.cfg_adr
 cd ..
-check -assert
+check -assert slu_equiv_old slu_equiv_new
 async2sync
 opt_clean
 equiv_make slu_equiv_old slu_equiv_new slu_equiv

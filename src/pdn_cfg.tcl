@@ -394,6 +394,7 @@ proc macro_pdn_check {} {
                                     [expr {double($y) / $dbu}] [expr {double($py1) / $dbu}]]
                                 break
                             }
+                            lappend ::macro_pdn_gaps [list $sx1 $y $sx2 $py1]
                         }
                         set y [expr {max($y, $py2)}]
                         lappend used $key

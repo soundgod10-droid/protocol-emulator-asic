@@ -159,7 +159,7 @@ async def test_rt1_gds_gap(dut):
     dut._log.info("images: %s" % ", ".join(sorted(n for n in os.listdir(OUT) if n.startswith("gds_gap_") and n.endswith(".png"))))
 
 
-@cocotb.test()
+@cocotb.test(skip=IN_CI)
 async def test_rt1_unreach_local(dut):
     """Local run of the derived-exclusion flow of the coverage workflow (formal/unreach/instrument.py, run.py --prune,
     consts.py) on a hand-made holes list of five helper points and one point of another file, with the teeth: a check

@@ -1,0 +1,229 @@
+; fw/i2c_tgt_fmp.s - I2C target with Fast-mode Plus timing (SCL up to 1 MHz at 60 MHz) on two threads: the same
+; 7-bit address, 256-byte register map, write, random read and current-address read as fw/i2c_tgt.s, with the
+; START condition taken from an SDA edge instead of a poll loop.
+;
+; What it does:
+;   Pins: SCL = uio[6], SDA = uio[7] (open drain, external pull-ups; thread 0). SEQ = uio[5]: a push-pull output
+;   of thread 1 that thread 0 reads back through port PINS (a uio pin with OE = 1 reads its own value, docs/isa.md
+;   5.1); thread 1 toggles it at each START condition.
+;   Thread 1 (label det) waits for each SDA fall and reads SCL in its next slot, 5 to 8 cycles after the filtered
+;   edge (SCL as it was 5 to 8 cycles after the SDA fall at the pin). SCL high: a START condition (SDA fell while
+;   SCL was high, UM10204 3.1.4); SEQ toggles, on the pins 35 to 38 cycles after the SDA fall. SCL low: a data
+;   change after an SCL fall (tHD;DAT 0 or more), nothing. STOP conditions are not reported: a START always
+;   comes before the next clock pulse.
+;   Thread 0 (label start) takes the bits at the SCL rises. After each rise it reads SDA and SEQ with one IOR PINS,
+;   5 to 8 cycles after the filtered edge: SDA as it was 5 to 8 cycles after the pin rise, inside tHIGH (0.26 us =
+;   16 cycles). A SEQ level that differs from the one read at the last rise means a START since then: the byte in
+;   progress is dropped and this rise is bit 1 of the address byte. The byte register r0 carries a mark bit (bit
+;   8 at the byte start; the 8th shift moves it into C) and the byte state above it (0 address byte, 1 pointer
+;   byte, 2 data byte; bits 8 to 10 when the byte is complete), so the bit loop needs no counter, no memory word
+;   and no fourth register: 11 instructions between two WAITs, which the barrel (one slot every 4 cycles) and the
+;   WAIT rule (the next WAIT before the next edge, isa 6.3) allow for an SCL period of 4 x 11 + 9 = 53 cycles or
+;   more; Fast-mode Plus is 60.
+;   Byte end: the thread waits for the SCL fall and holds SCL low (event HOLD = 16 cycles after the filtered fall:
+;   the pin 24 cycles after the pin fall, before the controller can release SCL at tLOW 0.5 us = 30 cycles; the
+;   WAIT completion and the TADD before the OUT allow nothing earlier with a lead of 4). While it holds SCL it
+;   reads SEQ once more (a START after 7 bits makes this "byte" the START pulse itself: SCL is released with no
+;   ACK and no memory write), decides on the ACK, writes the byte, puts the ACK on SDA and releases SCL TSU cycles
+;   after the SDA event (Table 11 note [3]: a device that stretches must have its data valid by the set-up time
+;   before it releases the clock; TSU 16 cycles against tr(max) + tSU;DAT = 120 + 50 ns = 11 cycles).
+;   Transmit (read): each data bit is put on SDA HOLD cycles after the filtered SCL fall: the pin 24 cycles after
+;   the pin fall, more than tf(max) 120 ns = 7 cycles after it (note [2]) and within tVD;DAT 0.45 us = 27 cycles.
+;   After the 8th bit it holds SCL low, releases SDA for the controller's ACK, loads the next byte, releases SCL,
+;   and reads the ACK and SEQ at the rise of the ACK clock pulse.
+;   The map is data memory words MEM to MEM + 255 (one byte in each), the pointer is word PTR; thread 0 clears
+;   them at the start (about 4,100 cycles).
+;   A START inside a byte is handled in the receive direction (the byte is dropped). In the transmit direction the
+;   next data bit is driven 24 cycles after the SCL fall, before SEQ can show a START that happened in the high
+;   period before it (the START's SCL fall comes tHD;STA = 16 cycles after its SDA fall, SEQ 35 to 38): a
+;   controller ends a read with a NACK before a STOP or a repeated START (UM10204 3.1.6, 3.1.10), so this case is
+;   outside the protocol.
+;
+; Why:
+;   fw/i2c_tgt.s reads SCL and SDA every 20 cycles while SCL is high to find a START or STOP. At Fast-mode Plus a
+;   START shows (SCL high, SDA low) for tHD;STA = 16 cycles on the bus and falls between two reads at some
+;   phases. A WAIT names one pin, so one thread cannot wait for an SDA edge and for the SCL edges at the same
+;   time: the START detector is a second thread, and its result reaches the bit thread through a pin.
+;   test/test_i2c_tgt_fmp.py measures the limits against a controller model written from UM10204 Rev. 7.0.
+;
+; Host words: none. The host loads the program, gives SCL and SDA (open drain) to thread 0 and SEQ (push-pull) to
+;   thread 1, and starts thread 0 at start and thread 1 at det.
+; Registers: thread 0: r0 byte with mark and state, r1 state, R/W or address, r2 pins or pointer, r3 the pins
+;   read at the last SCL rise (the SEQ reference); thread 1: r0 edge time, r1 pins, r2 the next SEQ level.
+
+        .equ    SCL, UIO6
+        .equ    SDA, UIO7
+        .equ    SEQP, UIO5      ; START flag pin (thread 1 output, push-pull)
+        .equ    SEQ, 0x20       ; its bit in port PINS
+        .equ    ADDR, 0x50      ; 7-bit target address
+        .equ    MEM, 512        ; register map: data memory words MEM to MEM + 255
+        .equ    PTR, 768        ; data memory word of the pointer
+        .equ    HOLD, 16        ; SCL hold or SDA release after the filtered SCL fall (the pin 24 cycles after the pin fall)
+        .equ    TXD, 16         ; data bit after the filtered SCL fall in a read (the pin 24 cycles after the pin fall)
+        .equ    TSU, 16         ; SDA event to the SCL release while the thread holds SCL low (tr + tSU;DAT = 11)
+        .equ    MARK, 0x100     ; byte register at a byte start: bit 8 is the mark that the 8th shift moves into C
+        .equ    SPTR, 0x101     ; the same with state 1: pointer byte
+        .equ    SDAT, 0x102     ; state 2: data byte
+
+; ----- thread 0 (start): the bus
+start:  LDI     r0, MEM
+        LDI     r1, 257         ; map and PTR
+        LDI     r2, 0
+clr:    STX     r2, [r0]
+        ADDI    r0, 1
+        DJNZ    r1, clr
+        TNOW    8
+        OUT     SCL, 1          ; release both lines
+        OUT     SDA, 1, 4
+        IOR     r3, PINS        ; SEQ reference (thread 1 drives SEQ from its first slots, long before this)
+idle:   WAIT    SCL, RISE, r2   ; clock pulses of another target's transfer, or the first after a START
+        IOR     r2, PINS
+        XOR     r3, r2
+        ANDI    r3, SEQ
+        BNE     startc          ; SEQ toggled: a START happened, this rise is bit 1 of the address byte
+        MOV     r3, r2
+        JMP     idle
+startc: MOV     r3, r2          ; new SEQ reference
+        LDI     r0, MARK + MARK ; the mark after the first shift, state 0: address byte
+        ANDI    r2, 0x80
+        BEQ     rbit
+        ORI     r0, 1
+rbit:   WAIT    SCL, RISE, r2   ; next bit: 11 instructions follow before the next WAIT (period >= 53 cycles)
+        IOR     r2, PINS        ; SDA and SEQ, 5 to 8 cycles after the filtered rise
+        XOR     r3, r2
+        ANDI    r3, SEQ
+        BNE     startc          ; a START since the last rise: drop the byte
+        MOV     r3, r2
+        SHL     r0, 1           ; C = the mark: this is the 8th bit
+        BCS     last
+        ANDI    r2, 0x80
+        BEQ     rbit
+        ORI     r0, 1
+        JMP     rbit
+last:   ANDI    r2, 0x80
+        BEQ     bend
+        ORI     r0, 1
+bend:   WAIT    SCL, FALL, r2, CT ; T = the filtered fall, 7 cycles after the pin fall
+        TADD    HOLD
+        OUT     SCL, 0          ; hold SCL low: the pin 24 cycles after the pin fall, before tLOW (30) ends
+        MOV     r1, r0
+        SHR     r1, 8           ; state
+        BNE     data
+        MOV     r1, r0          ; address byte
+        ANDI    r1, 1           ; R/W
+        SHR     r0, 1
+        ANDI    r0, 0x7F
+        CMPI    r0, ADDR
+        BNE     nomatch
+        IOR     r2, PINS        ; a START after 7 bits: this "byte" was the START pulse itself
+        XOR     r2, r3
+        ANDI    r2, SEQ
+        BNE     restart
+        MOV     r1, r1
+        BNE     rd
+        TNOW    8
+        OUT     SDA, 0          ; ACK
+        LDI     r0, SPTR        ; write: the pointer byte comes next
+        JMP     ack
+nomatch: TNOW   8
+        OUT     SCL, 1          ; not this target: no ACK, release SCL
+        JMP     idle
+restart: TNOW   8
+        OUT     SCL, 1          ; release SCL; idle sees the SEQ toggle at the first clock pulse after the START
+        JMP     idle
+data:   IOR     r2, PINS        ; a START after 7 bits: no memory write, no ACK
+        XOR     r2, r3
+        ANDI    r2, SEQ
+        BNE     restart
+        CMPI    r1, 1
+        BNE     wr
+        ANDI    r0, 0xFF        ; pointer byte
+        LDI     r1, PTR
+        STX     r0, [r1]
+        LDI     r0, SDAT        ; data bytes next
+        JMP     ackd
+wr:     LDI     r1, PTR
+        LDX     r2, [r1]        ; pointer
+        ANDI    r0, 0xFF
+        LDI     r1, MEM
+        ADD     r1, r2
+        STX     r0, [r1]        ; map[pointer] = byte
+        ADDI    r2, 1
+        ANDI    r2, 0xFF
+        LDI     r1, PTR
+        STX     r2, [r1]        ; pointer + 1 (it wraps at 256)
+        LDI     r0, SDAT
+ackd:   TNOW    8
+        OUT     SDA, 0          ; ACK
+ack:    TADD    TSU
+        OUT     SCL, 1          ; release SCL TSU cycles after the ACK: the ACK clock pulse
+        WAIT    SCL, FALL, r2, CT
+        TADD    HOLD
+        OUT     SDA, 1          ; release SDA after the ACK clock pulse: the pin 24 cycles after the pin fall
+        JMP     rbit
+rd:     TNOW    8
+        OUT     SDA, 0          ; ACK of the address; SCL stays low while the first byte is loaded
+        LDI     r1, PTR
+        LDX     r2, [r1]
+        LDI     r1, MEM
+        ADD     r1, r2
+        LDX     r0, [r1]        ; first byte: map[pointer]
+        ADDI    r2, 1
+        ANDI    r2, 0xFF
+        LDI     r1, PTR
+        STX     r2, [r1]        ; pointer + 1
+        SHL     r0, 8
+        LDI     r1, 8
+        TADD    TSU
+        TSYNC   8
+        OUT     SCL, 1          ; release SCL: the ACK clock pulse of the address
+tbit:   WAIT    SCL, FALL, r2, CT ; the fall that ends the clock pulse before this bit
+        TADD    TXD
+        OUT     SDA, r0<<       ; data bit (1: released): the pin 24 cycles after the pin fall
+        DJNZ    r1, tbit
+        WAIT    SCL, FALL, r2, CT ; the fall of the 8th bit's clock pulse
+        TADD    HOLD
+        OUT     SCL, 0          ; hold SCL low while the next byte is loaded: the pin 24 cycles after the pin fall
+        OUT     SDA, 1, 4       ; release SDA for the controller's ACK: 28 cycles after the fall, inside the held low
+        LDI     r1, PTR
+        LDX     r2, [r1]
+        LDI     r1, MEM
+        ADD     r1, r2
+        LDX     r0, [r1]        ; next byte: map[pointer]
+        ADDI    r2, 1
+        ANDI    r2, 0xFF
+        LDI     r1, PTR
+        STX     r2, [r1]        ; pointer + 1 (taken back after a NACK)
+        SHL     r0, 8
+        TSYNC   8
+        OUT     SCL, 1          ; release SCL: the ACK clock pulse
+txack:  WAIT    SCL, RISE, r2   ; the controller's ACK or NACK
+        IOR     r2, PINS
+        XOR     r3, r2
+        ANDI    r3, SEQ
+        BNE     startc          ; a START instead: bit 1 of an address byte
+        MOV     r3, r2
+        ANDI    r2, 0x80
+        BNE     nack
+        LDI     r1, 8
+        JMP     tbit
+nack:   LDI     r1, PTR         ; the byte loaded after the last one is not sent: pointer back
+        LDX     r2, [r1]
+        ADDI    r2, -1
+        ANDI    r2, 0xFF
+        STX     r2, [r1]
+        JMP     idle
+
+; ----- thread 1 (det): START detector
+det:    LDI     r2, 0
+        TNOW    8
+        OUT     SEQP, r2        ; SEQ = 0 with OE = 1 from the start: thread 0 reads it back through PINS
+        LDI     r2, 1           ; the next level
+det1:   WAIT    SDA, FALL, r0
+        IOR     r1, PINS        ; SCL as it was 5 to 8 cycles after the SDA fall at the pin
+        ANDI    r1, 0x40
+        BEQ     det1            ; SCL low: a data change
+        TNOW    8
+        OUT     SEQP, r2        ; a START: toggle SEQ (on the pins 35 to 38 cycles after the SDA fall)
+        XORI    r2, 1
+        JMP     det1

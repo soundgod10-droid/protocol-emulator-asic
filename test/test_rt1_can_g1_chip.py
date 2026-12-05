@@ -29,7 +29,7 @@ import host_spi as hs  # noqa: E402
 import pe_asm  # noqa: E402
 from can_node import Node, frame_bits, of_bits, stream_of, to_bits  # noqa: E402
 from test_rt1_can_g1 import BT, CAN_CFG, CHIP_FRAMES, HWLEN_CFG, MODE_RX, MODE_RXOFF, NODE_FRAMES, Stamped  # noqa: E402
-from test_rt1_outside import pack_words  # noqa: E402
+from test_rt1_outside import NOPIN, pack_words  # noqa: E402
 
 FW = os.path.join(ROOT, "fw", "can_g1.s")
 OUT = os.path.join(HERE, "output")

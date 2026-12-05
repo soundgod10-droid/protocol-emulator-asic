@@ -59,6 +59,7 @@ def cfg_table():
     the end of frame by the DLC field (test_rt1_can_g1 CAN_CFG and HWLEN_CFG), then MODE with the receiver on."""
     cfg = dict(CAN_CFG)
     cfg.update(HWLEN_CFG)
+    cfg[8] = RXD_IN | NOPIN                        # SEL: DIN from ui_in[0], no AUX inputs
     assert sorted(cfg) == list(range(25)), sorted(cfg)
     return [MODE_RXOFF] + [cfg[i] for i in range(1, 25)] + [MODE_RX]
 

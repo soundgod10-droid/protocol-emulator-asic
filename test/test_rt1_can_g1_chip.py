@@ -5,7 +5,7 @@ gives the TXA pin (uio0: helper drive, helper select 0, signal 0) and starts thr
 PUSH and PULL as the firmware header says, with the FIFO rule of docs/host_port.md 9. The bus is the wired AND of the
 TXA pin (a released pin counts as recessive: the transceiver's TXD pull-up) and the CAN node model of test/can_node.py
 (written from the Bosch CAN Specification 2.0 Part A, not from the RTL or the firmware); the unit's RXD input is
-ui_in[0] (SEL word 8 of the table) and gets the bus `delay` cycles after the TXA pin, as a transceiver loop does. The
+ui_in[0] (the table's SEL word names input 8, docs/isa.md 5.1) and gets the bus `delay` cycles after the TXA pin, as a transceiver loop does. The
 chip's pin flip-flop is in that loop, so delay 13 here is the 14-cycle loop of test_rt1_can_g1 at the unit. Pass or
 fail is decided from the chip pins, the host words and the node model only, so the tests run at gate level too.
 """

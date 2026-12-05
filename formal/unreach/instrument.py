@@ -482,12 +482,18 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     files = {f: open(os.path.join(args.src, f), encoding="utf-8").read() for f in ("pe_slu.v", "pe_slu_loop.v")}
     lines = {f: t.splitlines() for f, t in files.items()}
-    conds = {r["point"].strip(): r["cond"].strip() for r in read_rows(args.conds)}
+    conds = {cond_key(r["point"], r["source"]): r["cond"].strip() for r in read_rows(args.conds)}
+    drop = set()
+    if args.drop and os.path.isfile(args.drop):
+        drop = {ln.strip() for ln in open(args.drop, encoding="utf-8") if ln.strip()}
     rows = []
     if args.holes:
+        # cover mode: triage_<copy> jobs; prove mode: unreach_<copy> jobs (the derived list); only the helper copies
+        prefix = "triage" if args.mode == "cover" else "unreach"
         for r in read_rows(args.holes):
-            if r["type"] in ("line", "branch"):
-                rows.append((r["point"], "+".join(jobs_of(r["copy"], "triage")), r["source"], "", False))
+            if (r["type"] in ("line", "branch") and r["file"] in files and r["copy"] in ("usb", "eth", "loop")
+                    and r["point"].strip() not in drop):
+                rows.append((r["point"], "+".join(jobs_of(r["copy"], prefix)), r["source"], "", False))
     else:
         for path, tooth in ((args.exclusions, False), (args.teeth, True)):
             for r in read_rows(path):

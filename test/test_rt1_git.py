@@ -94,7 +94,15 @@ async def test_rt1_unreach_local(dut):
         env["SBY_ARGS"] = " ".join("--%s %s" % (opt, which("yowasp-" + tool))
                                    for opt, tool in (("yosys", "yosys"), ("smtbmc", "yosys-smtbmc"),
                                                      ("abc", "yosys-abc")) if which("yowasp-" + tool))
-    out = ["z3 %s" % shutil.which("z3")]
+    # the SMT solver: on PATH, or inside this venv (the pip z3-solver package keeps z3.exe below site-packages)
+    z3 = shutil.which("z3")
+    if not z3:
+        for root, _dirs, names in os.walk(sys.prefix):
+            if "z3.exe" in names:
+                z3 = os.path.join(root, "z3.exe")
+                env["PATH"] = root + os.pathsep + env.get("PATH", "")
+                break
+    out = ["z3 %s" % z3]
 
     def run(*cmd):
         r = subprocess.run([sys.executable, *cmd], cwd=REPO, capture_output=True, text=True, env=env,

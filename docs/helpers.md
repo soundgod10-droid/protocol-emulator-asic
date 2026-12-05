@@ -139,7 +139,7 @@ Measured results (test/test_slu_clk.py on the helper with the chip pin path as d
 | test_slc_uart_rx_early_start | sender with the stop bit cut to 2, 3, 4 cycles at 15 Mbaud, delays 0 and 1, both DIN copies | 12 of 12 cases give both frames: the first with stop sample 0 exactly when the next start edge came at or before it, the second complete |
 | test_slc_status_clear_same_cycle | STATUS writes in the 5 cycles around the cycle that sets RXEOP | RXEOP stays set except for a clear written after its cycle |
 
-With the USB configuration (no write to MODE, TXPER or LTC) the helper is the same as the USB-only helper at every output in every cycle: an equivalence proof of the two RTL forms (all 3,817 compared signals proven by induction), and a control with MODE writes allowed fails on exactly the writable MODE bits.
+With the USB configuration (no write to MODE, TXPER or LTC) the helper is the same as the USB-only helper at every output in every cycle: an equivalence proof of the two RTL forms (all 3,817 compared signals proven by induction), and a control with MODE writes allowed fails on exactly the writable MODE bits. The same holds for the general line unit against the dedicated USB form for every write inside the USB helper's own configuration space (formal/slu_gen_equiv.sby: 4,206 of 4,206 signal pairs proven by induction; the control slu_gen_equiv_mut.sby with the whole MODE word free fails on exactly the MODE bits that the dedicated form masks).
 
 ### 6.1 Example programs and host calls
 

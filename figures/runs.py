@@ -28,7 +28,7 @@ WORKFLOWS = {
     "gds": ("gds.yaml", ["tt_submission", "gatelevel_test_results", "gl_protocols_1", "gl_protocols_2",
                          "gl_protocols_3", "precheck_reports"]),
     "test": ("test.yaml", ["test-results", "count"]),
-    "coverage": ("coverage.yaml", ["coverage"]),
+    "coverage": ("coverage.yaml", ["coverage", "coverage-unreach"]),
     "formal": ("formal.yaml", []),
     # read by figures/start_page.py
     "cert": ("cert.yaml", ["cert"]),

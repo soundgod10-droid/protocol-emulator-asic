@@ -364,10 +364,12 @@ e_st:   MOV  r3, r3
         LDI  r0, 2
         PUSH r0
         PUSH r1                  ; 2, flags of the frame
-e_clr:  LDI  r1, 0x33
-        SHL  r1, 4
-        ORI  r1, 7
-        IOW  r1, USTAT           ; TXDONE, TXLATE, TXUNDER, RXSOP, RXEOP, STUFFERR, RXOVER cleared
+e_clr:  LDI  r1, 0x319
+        SHL  r1, 5
+        ORI  r1, 0x17
+        IOW  r1, USTAT           ; 0x6337: TXDONE, TXLATE, TXUNDER, RXSOP, RXEOP, STUFFERR, RXOVER, ARBLOST and
+                                 ; BITERR cleared (the last two as a safety net: a stale one stops the next own
+                                 ; frame at once, as the first chip-level arbitration run showed)
         LD   r1, LEOP
         TSET r1
         TADD RXOFFT

@@ -514,7 +514,7 @@ async def test_rt1_can_g1_chip_rate(dut):
     bus.stop = True
 
 
-LOOPS = (2, 5, 9, 13, 17, 21, 25, 29)           # pin loops of the sweep, cycles: 33 ns to 483 ns
+LOOPS = (2, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53)   # pin loops of the sweep, cycles: 33 ns to 883 ns
 
 
 @cocotb.test()

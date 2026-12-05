@@ -495,6 +495,7 @@ if { [info commands ::macro_pdn_pdngen] eq "" } {
         }
         ::pdn::write_to_db 1 ""
         ::pdn::reset_shapes
+        macro_pdn_trim
         macro_pdn_check
         foreach net_name [concat $::env(VDD_NETS) $::env(GND_NETS)] {
             puts "MACROPDN check_power_grid -net $net_name"

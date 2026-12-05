@@ -18,7 +18,7 @@ The design has these blocks:
 3. Input synchronizers (2 flip-flops on each input). The inputs `uio[6]` and `uio[7]` (I2C) also have a spike filter that removes pulses of 1 to 4 clock cycles (I2C Fast-mode, docs/isa.md 6.1).
 4. Host FIFOs: 4 words in each direction for each thread (PULL and PUSH instructions).
 5. A host SPI port (docs/host_port.md). The host stops and starts the threads, writes and reads the memory, writes the configuration (start address of each thread, owner and mode of each output pin, helper pins), reads the chip ID and the status, and gives and takes FIFO words.
-6. Two line helpers (docs/helpers.md): a USB low-speed helper (I/O ports 16 to 31) and a 10BASE-Te helper (ports 32 to 47). They do the bit-level work at line rate: NRZI or Manchester, bit stuffing, CRC generation and check, receive clock recovery, end of packet, link pulses. A thread works on words and frames with IOR and IOW; the host gives the helper its pins.
+6. Two line units (docs/helpers.md): a general serial line unit (I/O ports 16 to 31; after reset it is the USB low-speed helper, and a thread can write every line parameter: line code, symbol period, bit stuffing, CRC, start pattern, end of frame, receive clock recovery, bit monitor) and a 10BASE-Te helper (ports 32 to 47). They do the bit-level work at line rate: NRZ, NRZI, Manchester or clocked, bit stuffing, CRC generation and check, receive clock recovery, end of packet, link pulses. A thread works on words and frames with IOR and IOW; the host gives the unit its pins.
 
 Firmware in `fw/` (assembler `asm/pe_asm.py`):
 

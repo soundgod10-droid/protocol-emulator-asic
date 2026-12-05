@@ -56,7 +56,7 @@ def run_job(build, job, timeout):
     try:
         # sby's own output goes to <job>/sby.out, so that a job that stops before it writes a status can be read
         with open(os.path.join(build, job, "sby.out"), "w", encoding="utf-8") as out:
-            subprocess.run([SBY, "-f", job + ".sby"], cwd=os.path.join(build, job), timeout=timeout,
+            subprocess.run([SBY, *SBY_ARGS, "-f", job + ".sby"], cwd=os.path.join(build, job), timeout=timeout,
                            stdout=out, stderr=subprocess.STDOUT)
         status_file = os.path.join(build, job, job, "status")
         status = open(status_file).read().split()[0] if os.path.isfile(status_file) else "ERROR"

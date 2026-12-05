@@ -18,7 +18,7 @@ status (PASS, FAIL, UNKNOWN, ERROR, TIMEOUT); coverage/scope.py --proofs reads i
 The points of the passing jobs are the derived list (--derived; columns point, proof, source, reason; a point of
 the loop copy needs both loop jobs). A point that is not proved stays a hole in the chip figure: a dropped point is
 no failure. The script returns 1 if a tooth does not fail, a job of an explicit list does not pass, or a derived
-job ends without a status (ERROR, TIMEOUT).
+job cannot run (ERROR). A derived job that reaches its time limit proves nothing: its points stay holes.
 """
 
 import argparse

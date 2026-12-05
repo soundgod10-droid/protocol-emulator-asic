@@ -316,17 +316,15 @@ e_rest: LDI  r3, 0               ; another node's frame: its words and flags go 
         JMP  e_drain
 
 ; ---- end of the own frame: the ACK slot is read on the line
-e_own:  LDI  r3, 1
+e_own:  LDI  r0, 0
+        IOW  r0, CFGADR
+        IOW  r3, CFGDAT          ; receiver off, before the ACK edge comes back (t + 68 at a 9-cycle loop)
+        LDI  r3, 1               ; own frame: its words are not reported
         IOR  r1, TSTAMP
         ST   r1, LEOP
-        LDI  r0, 0
-        IOW  r0, CFGADR
-        LDI  r2, CFGT
-        LDX  r0, [r2]
-        IOW  r0, CFGDAT          ; receiver off
         TSET r1
         TADD ACKRD
-        TWAIT                    ; the middle of the ACK slot as the receiver sees it
+        TWAIT                    ; t + 100; the read in the next slot, t + 105 to t + 108, is inside the ACK slot
         IOR  r1, ULINE
         SHR  r1, 2
         ANDI r1, 1               ; DIN: 0 = dominant = acknowledged

@@ -159,11 +159,13 @@ def main():
             break
         results[job] = status
         ok = (status == "FAIL") if tooth else (status == "PASS")
-        note = "" if ok else ("   <- not proved: its points stay holes" if derived and status not in ("ERROR", "TIMEOUT")
+        # A derived job that does not pass (a counterexample, an open induction or the time limit) proves nothing:
+        # its points stay holes in the chip figure. Only a job that cannot run (ERROR) is a failure of the check.
+        note = "" if ok else ("   <- not proved: its points stay holes" if derived and status != "ERROR"
                               else "   <- unexpected")
         print("%-28s %-8s %-7s %6.0f s   %d point(s)%s" % (job, "tooth" if tooth else "proof", status, dt,
                                                            len(points_of(args.build, job)), note))
-        if not ok and (not derived or status in ("ERROR", "TIMEOUT")):
+        if not ok and (not derived or status == "ERROR"):
             bad.append(job)
     json.dump(results, open(args.results, "w"), indent=1, sort_keys=True)
     if args.prune:

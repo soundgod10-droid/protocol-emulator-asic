@@ -146,15 +146,15 @@ jobs:
           version: '2026-11-14'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Instrumented copies and proof jobs
+      - name: Teeth (points the tests reach, planted as exclusions)
         shell: bash
         run: python3 formal/unreach/instrument.py
 
-      - name: Run the proof jobs and the teeth
+      - name: Derive the exclusion list from the holes (cover triage, then k-induction) and run the teeth
         shell: bash
         run: |
           set -o pipefail
-          python3 formal/unreach/run.py | tee formal/unreach/build/summary.txt
+          python3 formal/unreach/run.py --prune build/cov/coverage_holes.csv --timeout 900 --rounds 20 | tee formal/unreach/build/summary.txt
           echo "::notice title=coverage exclusion proofs::$(sed -e 's/%/%25/g' formal/unreach/build/summary.txt | sed -e ':a;N;$!ba;s/\n/%0A/g')"
 
       # Toggle exclusions: each excluded bit must be a constant of the helper after reset (Yosys simplification

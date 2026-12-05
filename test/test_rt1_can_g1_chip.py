@@ -35,7 +35,10 @@ FW = os.path.join(ROOT, "fw", "can_g1.s")
 OUT = os.path.join(HERE, "output")
 CLK_PS = 16666                                  # 60 MHz
 PIN_TXA = 1 << 4                                # docs/host_port.md 4: helper drive, helper select 0, signal 0 = TXA
-RXD = 0                                         # ui_in[0]: input 0, the DIN of the table's SEL word (CAN_CFG[8])
+RXD = 0                                         # ui_in bit of the RXD line
+RXD_IN = 8                                      # its input number for the SEL word: inputs 0 to 7 are the uio pins, 8 to
+                                                # 12 are ui_in[0] to ui_in[4] (docs/isa.md 5.1); input 0 would be the TXA
+                                                # pin itself, which reads back its own value (the first run of this test)
 F_TXLATE, F_CRCA, F_STUFF, F_RXOVER = 1 << 1, 1 << 6, 1 << 8, 1 << 9   # STATUS flags in the (2, f) word
 R_ACK, R_NACK, R_LOST, R_BITERR = 0, 1, 2, 3    # the (3, r) word of the firmware header
 IDLE = 11 * BT                                  # recessive cycles before a node joins the bus (Part A page 19: bus idle)

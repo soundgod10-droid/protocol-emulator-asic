@@ -100,6 +100,12 @@
   "//": "FP_PDN_VPITCH below is 67.44 (docs/decisions.md).",
   "PDN_CFG": "dir::pdn_cfg.tcl",
   "ERROR_ON_PDN_VIOLATIONS": false,
+
+  "//": "No IR-drop report step: its analyze_power_grid repeats the connectivity check on VPWR, counts the same 8",
+  "//": "same-net break crossings as shorts and stops the run (PSM-0069 at step 58, gds 47511930500). The grid",
+  "//": "connectivity is checked in the PDN step above (one accepted kind of report, everything else fatal); the IR",
+  "//": "drop of this grid is the tile estimate of gds 45630914325 (same stripes, flow before 2026-12-03).",
+  "RUN_IRDROP_REPORT": false,
   "FP_PDN_VSPACING": 3.52,
   "FP_PDN_VOFFSET": 25.40,
 

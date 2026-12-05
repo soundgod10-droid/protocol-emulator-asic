@@ -77,8 +77,14 @@ async def test_rt1_unreach_local(dut):
         w = csv.writer(f)
         w.writerow(["point", "copy", "file", "line", "col", "type", "comment", "source"])
         w.writerows(rows)
-    sby = shutil.which("sby") or shutil.which("yowasp-sby")
-    yosys = shutil.which("yosys") or shutil.which("yowasp-yosys")
+    # the tools of this interpreter's venv first (the formal tool of the workstation uses the same ones), then PATH
+    scripts = os.path.join(sys.prefix, "Scripts")
+
+    def which(name):
+        return shutil.which(name, path=scripts) or shutil.which(name)
+
+    sby = which("sby") or which("yowasp-sby")
+    yosys = which("yosys") or which("yowasp-yosys")
     # cocotb's embedded interpreter sets PYTHONHOME and PYTHONPATH of its venv; the yowasp launchers (another Python)
     # stop with "SRE module mismatch" when they inherit them
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}

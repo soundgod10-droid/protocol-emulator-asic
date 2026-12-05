@@ -562,9 +562,11 @@ def main():
             continue
         e.add(m2[0].end(), " (* anyseq *) wire din_f1_free;" +
               "".join(" reg %s_f = 1'b0;" % lab for lab in flags["pe_slu.v"]))
-        if args.mode == "prove":
-            # receive loop: before the initial sync the edge count stays below init_edge (LOOP2[14:13], fixed 2 in
-            # both helper copies by the configuration invariants), as the sync comes at that edge
+        if args.mode == "prove" and sp == 2:
+            # Receive-loop invariants of the fixed 10BASE-Te configuration: before the initial sync the edge count
+            # stays below init_edge (LOOP2[14:13], fixed 2), as the sync comes at that edge; and the phase bound
+            # below. The chip's SPEC 1 copy is the general unit (every loop word writable), where neither holds for
+            # every configuration, so its proofs run without them (a point they would need stays a hole).
             ends = [m.start() for m in re.finditer(r"^endmodule", files["pe_slu_loop.v"], re.M)]
             edits["pe_slu_loop.v"].add(ends[-1], "always @* assert (init || (nedge < init_edge)); ")
             # theta >= -1/2 sample with the fixed helper loops: a wrap leaves theta >= I >> 4 >= -128, the initial sync

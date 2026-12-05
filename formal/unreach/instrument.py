@@ -582,7 +582,7 @@ def main():
         wrapper = os.path.relpath(os.path.join(here, "unreach_fv.v"), out).replace("\\", "/")
         what = ("triage (cover) of %d not-hit coverage point(s)" % len(report) if args.mode == "cover" else
                 "expected counterexample: tooth, %d point(s) that the tests reach" % len(report) if spec["tooth"] else
-                "unreachability of %d coverage point(s) of coverage/exclusions.csv" % len(report))
+                "unreachability of %d not-hit coverage point(s) of the run (derived list)" % len(report))
         script = ["read -formal -sv pe_slu_loop.v pe_slu.v unreach_fv.v",
                   "hierarchy -top unreach_fv -chparam SPEC %d" % sp, "prep -top unreach_fv",
                   "tee -q -o checks.txt select -list t:$check t:$assert t:$cover"]

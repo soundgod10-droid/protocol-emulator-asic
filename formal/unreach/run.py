@@ -47,10 +47,13 @@ def is_tooth(build, job):
     return "expected counterexample" in open(sby, encoding="utf-8").readline()
 
 
+SBY = os.environ.get("SBY", "sby")      # the SymbiYosys command (yowasp-sby on a workstation without the OSS CAD Suite)
+
+
 def run_job(build, job, timeout):
     t0 = time.time()
     try:
-        subprocess.run(["sby", "-f", job + ".sby"], cwd=os.path.join(build, job), timeout=timeout,
+        subprocess.run([SBY, "-f", job + ".sby"], cwd=os.path.join(build, job), timeout=timeout,
                        stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
         status_file = os.path.join(build, job, job, "status")
         status = open(status_file).read().split()[0] if os.path.isfile(status_file) else "ERROR"

@@ -252,10 +252,14 @@ bo:     IOR  r0, USTAT
         JMP  bo
 bo_last: IOW r0, TXLAST
         JMP  bo
-bo_ev:  ANDI r1, 0x20
+bo2:    IOR  r0, USTAT
+        MOV  r1, r0
+        ANDI r1, 0x20            ; RXEOP: the own frame has ended at the receiver
         BNE  e_own
-        IOR  r1, RXDATA          ; the own frame comes back through the receiver: not reported
-        JMP  bo
+        MOV  r1, r0
+        SHR  r1, 13              ; ARBLOST, BITERR
+        BNE  h_ab
+        JMP  bo2
 
 ; ---- arbitration lost or bit error: the frame on the bus is another node's from here on
 h_ab:   LDI  r0, 0x60

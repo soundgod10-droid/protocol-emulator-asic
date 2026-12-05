@@ -523,11 +523,15 @@ async def test_rt1_can_g1_chip_loop(dut):
     loop of LOOPS (TXA pin to RXD pin, cycles) in turn: the chip sends CHIP_FRAMES[1:3] (DLC 0 and DLC 1) and the
     node NODE_FRAMES[:2], every frame acknowledged and reported as in _1m. The sweep stops at the first loop that
     fails (the firmware's state after a failure is not a fresh one), so the result is the largest loop of an unbroken
-    run of passes from the smallest. Predicted before the first run: every loop passes up to about 22 cycles, where
-    the ACK read of an own frame (105 to 108 cycles after the end of frame, fw/can_g1.s header) no longer sees the
-    other node's ACK, which is dominant at the RXD pin 2 x loop after the slot starts; the bit monitor alone would
-    allow up to the decision point minus the resynchronisation window, 36 cycles. The loops of _1m (9 and 13) must
-    pass; the others are measured and logged."""
+    run of passes from the smallest. The first run (loops 2 to 29) passed every loop, against a prediction of a limit
+    near 22 cycles from the ACK read: that prediction was wrong because the unit's end-of-frame flag comes from the
+    own frame as received, so it moves with the loop and the ACK read (105 to 108 cycles after it, fw/can_g1.s
+    header) stays at the ACK bit's decision point for every loop; here the node answers with no delay of its own,
+    so the ACK bit is on the RXD pin from 57 + loop cycles after the flag and the read sees it while loop <= 48.
+    Prediction for the extended sweep: the first failure between 37 and 49 cycles (the receiver's resynchronisation
+    window of 12 before the decision point 48 gives 36 as the lower bound, the ACK read 48 as the upper). In a real
+    bus the other node's loop and twice the cable delay add to the pin loop in that budget (design note 5.1). The
+    loops of _1m (9 and 13) must pass; the others are measured and logged."""
     log = Log(dut._log, "test_rt1_can_g1_chip_loop")
     spi, bus, prog = await chip_start(dut, log, LOOPS[0])
     host = Host(spi, bus)

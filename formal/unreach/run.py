@@ -48,6 +48,7 @@ def is_tooth(build, job):
 
 
 SBY = os.environ.get("SBY", "sby")      # the SymbiYosys command (yowasp-sby on a workstation without the OSS CAD Suite)
+SBY_ARGS = os.environ.get("SBY_ARGS", "").split()   # e.g. --yosys yowasp-yosys --smtbmc yowasp-yosys-smtbmc
 
 
 def run_job(build, job, timeout):

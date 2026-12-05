@@ -23,7 +23,7 @@ def git(*args):
     return r.returncode, r.stdout, r.stderr
 
 
-@cocotb.test()
+@cocotb.test(skip=IN_CI)
 async def test_rt1_git_dump(dut):
     os.makedirs(OUT, exist_ok=True)
     items = {

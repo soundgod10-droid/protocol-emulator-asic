@@ -293,6 +293,9 @@ ef:     TST  r0, r2              ; CRCA_OK
         IOR  r1, TSTAMP
         ADDI r1, ACKT
         IOW  r1, TXTIME          ; the ACK bit is armed for the ACK slot
+        LDI  r1, 0
+        IOW  r1, CFGADR
+        IOW  r3, CFGDAT          ; receiver off, before the own ACK edge comes back (t + 69 plus the loop delay)
         MOV  r1, r0
         SHR  r1, 8
         ANDI r1, 1               ; STUFFERR
@@ -300,17 +303,16 @@ ef:     TST  r0, r2              ; CRCA_OK
         LDI  r1, 1
         SHL  r1, 8
         IOW  r1, TXCTRL          ; a stuff error: the armed ACK is withdrawn ...
-e_noack: LDI r1, 1
+        JMP  e_flush
+e_noack: LDI r1, 0
+        IOW  r1, CFGADR
+        IOW  r3, CFGDAT          ; receiver off
+e_flush: LDI r1, 1
         SHL  r1, 10
         IOW  r1, TXCTRL          ; ... and the ACK word leaves the buffer
 e_rest: LDI  r3, 0               ; another node's frame: its words and flags go to the host
         IOR  r1, TSTAMP
         ST   r1, LEOP
-        LDI  r0, 0
-        IOW  r0, CFGADR
-        LDI  r2, CFGT
-        LDX  r0, [r2]
-        IOW  r0, CFGDAT          ; receiver off: the ACK edge is not a start of frame
         JMP  e_drain
 
 ; ---- end of the own frame: the ACK slot is read on the line

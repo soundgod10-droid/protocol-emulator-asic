@@ -197,8 +197,11 @@ sop:    LDI  r1, 0x10
         IOR  r1, TXCTRL
         ANDI r1, 15
         CMPI r1, 2
-        BCC  s_wd                ; transmit state 0 or 1: the armed frame has not started
-        LDI  r1, 3
+        BCS  s_own               ; transmit state 2 or 3: the own frame is on the bus
+        IOR  r1, USTAT
+        SHR  r1, 13              ; ARBLOST or BITERR: the own frame started and has stopped already (the SOF is
+        BEQ  s_wd                ; found up to about 100 cycles late; a loss at identifier bit 10 comes at 124)
+s_own:  LDI  r1, 3
         ST   r1, TXST            ; the own frame is on the bus
         LDI  r2, CFGT
         LDX  r3, [r2]            ; r3 = MODE with the receiver off, written at the end of the frame

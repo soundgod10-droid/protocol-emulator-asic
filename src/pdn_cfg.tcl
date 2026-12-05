@@ -265,6 +265,115 @@ proc macro_pdn_columns { block layer macros_var keys_var } {
     return $cols
 }
 
+# A stripe over a macro keeps only the stretches that lie over a supply pin of its
+# own net. The stretch between two same-net pins (the VDD!/VDDARRAY! break of a
+# POWER column: in the macro LEF an obstruction on Metal4 at local y 39.085 to
+# 45.205) is cut out, and the pin shape that the grid made of the stripe gets the
+# same cut. The grid checker of the flow of 2026-12-03 (LibreLane 3.1.0.dev8)
+# reports a supply shape over that obstruction as a short to the macro (PSM-0043)
+# and stops the step (PSM-0069); the earlier flow accepted it. Each part still
+# reaches its tile edge: with the macros in FS the lower part runs over VDDARRAY!
+# and down to the edge, the upper part over VDD! and the standard cells above.
+proc macro_pdn_trim {} {
+    set block [ord::get_db_block]
+    set layer_name $::env(PDN_VERTICAL_LAYER)
+    set dbu [$block getDbUnitsPerMicron]
+    set macros [list]
+    set keys [dict create]
+    set cols [macro_pdn_columns $block $layer_name macros keys]
+    if { [llength $macros] == 0 } { return }
+    set cuts 0
+    foreach net [$block getNets] {
+        if { ![$net isSpecial] } { continue }
+        # the pin shapes of this net on the stripe layer (the grid makes one per stripe), with their rectangles
+        set pins [list]
+        foreach bterm [$net getBTerms] {
+            foreach bpin [$bterm getBPins] {
+                foreach box [$bpin getBoxes] {
+                    if { [[$box getTechLayer] getName] ne $layer_name } { continue }
+                    lappend pins [list $box $bpin [$box xMin] [$box yMin] [$box xMax] [$box yMax]]
+                }
+            }
+        }
+        foreach swire [$net getSWires] {
+            set wires [list]
+            foreach w [$swire getWires] {
+                if { [$w isVia] } { continue }
+                if { [[$w getTechLayer] getName] ne $layer_name } { continue }
+                lappend wires $w
+            }
+            foreach w $wires {
+                set sx1 [$w xMin]; set sy1 [$w yMin]; set sx2 [$w xMax]; set sy2 [$w yMax]
+                set keep [list [list $sy1 $sy2]]
+                set over 0
+                foreach m $macros {
+                    lassign $m name mx0 my0 mx1 my1
+                    if { $sx2 <= $mx0 || $sx1 >= $mx1 || $sy2 <= $my0 || $sy1 >= $my1 } { continue }
+                    set over 1
+                    set lo [expr {max($sy1, $my0)}]
+                    set hi [expr {min($sy2, $my1)}]
+                    # take the macro's span out of the stripe, then put back the stretches over its same-net pins
+                    set next [list]
+                    foreach k $keep {
+                        lassign $k a b
+                        if { $b <= $lo || $a >= $hi } { lappend next $k; continue }
+                        if { $a < $lo } { lappend next [list $a $lo] }
+                        if { $b > $hi } { lappend next [list $hi $b] }
+                    }
+                    set keep $next
+                    foreach c $cols {
+                        lassign $c cnet key px1 py1 px2 py2
+                        if { $cnet ne $net || $px1 > $sx1 || $px2 < $sx2 } { continue }
+                        set a [expr {max($py1, $lo)}]
+                        set b [expr {min($py2, $hi)}]
+                        if { $a < $b } { lappend keep [list $a $b] }
+                    }
+                }
+                if { !$over } { continue }
+                set keep [lsort -integer -index 0 $keep]
+                set parts [list]
+                foreach k $keep {
+                    lassign $k a b
+                    if { [llength $parts] > 0 } {
+                        lassign [lindex $parts end] pa pb
+                        if { $a <= $pb } {
+                            lset parts end [list $pa [expr {max($pb, $b)}]]
+                            continue
+                        }
+                    }
+                    lappend parts [list $a $b]
+                }
+                if { [llength $parts] == 1 && [lindex $parts 0 0] == $sy1 && [lindex $parts 0 1] == $sy2 } { continue }
+                set layer [$w getTechLayer]
+                set type [$w getWireShapeType]
+                foreach p $parts {
+                    lassign $p a b
+                    odb::dbSBox_create $swire $layer $sx1 $a $sx2 $b $type
+                }
+                odb::dbSBox_destroy $w
+                foreach pin $pins {
+                    lassign $pin box bpin bx1 by1 bx2 by2
+                    if { $bx1 != $sx1 || $by1 != $sy1 || $bx2 != $sx2 || $by2 != $sy2 } { continue }
+                    foreach p $parts {
+                        lassign $p a b
+                        odb::dbBox_create $bpin $layer $sx1 $a $sx2 $b
+                    }
+                    odb::dbBox_destroy $box
+                }
+                incr cuts
+                set txt [list]
+                foreach p $parts {
+                    lassign $p a b
+                    lappend txt [format "%.3f-%.3f" [expr {double($a) / $dbu}] [expr {double($b) / $dbu}]]
+                }
+                puts [format "MACROPDN trim %s x %.3f-%.3f kept y %s" [$net getName] \
+                    [expr {double($sx1) / $dbu}] [expr {double($sx2) / $dbu}] [join $txt ", "]]
+            }
+        }
+    }
+    puts "MACROPDN trim: $cuts stripe(s) cut back to the supply pins under them"
+}
+
 proc macro_pdn_check {} {
     set block [ord::get_db_block]
     set layer $::env(PDN_VERTICAL_LAYER)

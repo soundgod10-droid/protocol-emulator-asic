@@ -218,7 +218,8 @@ def check(args):
         if pid.split(":")[4] != "toggle":
             continue
         n += 1
-        if nl.source(pid) != r.get("source", "").strip():
+        moved = nl.relocate(pid, r.get("source", ""))        # a row follows a moved declaration line by its text
+        if moved is None:
             errors.append("%s: declaration line changed or missing (stale row): %r" % (pid, nl.source(pid)))
             for job in r["proof"].strip().split("+"):
                 status[job] = "FAIL"
@@ -226,7 +227,7 @@ def check(args):
         jobs = r["proof"].strip().split("+")
         if sorted(jobs) != sorted(jobs_of(pid.split(":")[0])):
             errors.append("%s: proof must be %s" % (pid, "+".join(jobs_of(pid.split(":")[0]))))
-        ok, why = nl.constant(pid, jobs)
+        ok, why = nl.constant(moved, jobs)
         if not ok:
             errors.append("%s: %s" % (pid, why))
             for job in jobs:

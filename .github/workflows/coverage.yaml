@@ -192,6 +192,14 @@ jobs:
             formal/unreach/build/results.json
             formal/unreach/build/summary.txt
             formal/unreach/build/consts.txt
+            formal/unreach/build/coverage_summary.md
+            formal/unreach/build/exclusions_derived.csv
+            formal/unreach/build/derived_exclusions.csv
+            formal/unreach/build/toggle_derived.csv
+            formal/unreach/build/dropped.txt
+            formal/unreach/build/triage/*/points.txt
+            formal/unreach/build/triage/*/*.sby
+            formal/unreach/build/triage/*/*/logfile.txt
             formal/unreach/build/yconst_*/yconst.json
             formal/unreach/build/yconst_*/*.log
             formal/unreach/build/*/points.txt

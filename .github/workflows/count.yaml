@@ -5,7 +5,7 @@ name: count
 # its tests, with its own run; it can also be run by hand with chosen runs.
 #   RTL results: the test-results artifact of the test run.
 #   Gate-level results: the gl_protocols_* artifacts of the newest successful gds run of cmos5l whose src/ equals
-#   src/ of this commit, and the gl_fw_* artifacts of the newest successful gl_fw runs (up to 10) whose commit has the
+#   src/ of this commit, and the gl_fw_* artifacts of the newest successful gl_fw runs (up to 40) whose commit has the
 #   same src/ (gl_fw itself stops when src/ differs from the gds run's commit). gl_run_ids replaces this choice.
 # The job fails when a program in fw/ has no row, or a row claims more than its evidence gives.
 

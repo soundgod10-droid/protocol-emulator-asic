@@ -44,6 +44,21 @@ async def test_rt1_git_dump(dut):
 
 
 @cocotb.test()
+async def test_rt1_equiv_ref(dut):
+    """Writes formal/pe_slu_ref.v (src/pe_slu.v of commit f49819e, the USB-only helper) the way the formal workflow
+    does before slu_usb_equiv.sby and slu_usb_equiv_mut.sby, so that both jobs can run on this workstation. The file
+    is not tracked; nothing else changes."""
+    import hashlib
+    rc, out, err = git("show", "f49819eec57fa4057805b83b926421552a1a7eaa:src/pe_slu.v")
+    assert rc == 0, err
+    path = os.path.join(REPO, "formal", "pe_slu_ref.v")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(out)
+    dut._log.info("formal/pe_slu_ref.v: %d chars, %d lines, sha256 %s" %
+                  (len(out), out.count("\n"), hashlib.sha256(out.encode("utf-8")).hexdigest()))
+
+
+@cocotb.test()
 async def test_rt1_unreach_local(dut):
     """Local run of the derived-exclusion flow of the coverage workflow (formal/unreach/instrument.py, run.py --prune,
     consts.py) on a hand-made holes list of five helper points and one point of another file, with the teeth: a check

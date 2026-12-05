@@ -39,9 +39,9 @@ The RTL and gate-level column gives what `test/test_rtl_fw.py` runs at 60 MHz. T
 
 Which programs fit together in the 512-word program memory, and the host words of each program: [host_port.md](host_port.md) section 14.
 
-### Clocked and NRZ buses on the USB helper
+### Clocked and NRZ buses on the general line unit
 
-The rates above are firmware rates: one instruction every 4 cycles per thread. The USB helper can also make a clock and shift data at up to 15 MHz, or send and receive NRZ frames, while a thread feeds and takes 16-bit words ([helpers.md](helpers.md) section 6). Only the bits that select these modes are writable; with none of them written the helper is the USB helper, proved by an equivalence check ([decisions.md](decisions.md) entry 18, addition).
+The rates above are firmware rates: one instruction every 4 cycles per thread. The general line unit (helper select 0) can also make a clock and shift data at up to 15 MHz, or send and receive NRZ frames, while a thread feeds and takes 16-bit words ([helpers.md](helpers.md) sections 6 and 7). With no configuration word written the unit is the USB helper, proved equal to the dedicated USB form by an equivalence check (`formal/slu_gen_equiv.sby`; [decisions.md](decisions.md) entry 18 for the earlier clocked-mode form).
 
 | Bus | Rate on the helper | Test | Level |
 |---|---|---|---|

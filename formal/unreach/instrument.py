@@ -587,8 +587,11 @@ def main():
                   "hierarchy -top unreach_fv -chparam SPEC %d" % sp, "prep -top unreach_fv",
                   "tee -q -o checks.txt select -list t:$check t:$assert t:$cover"]
         if args.mode == "prove":
-            script += ["# Stop with an error if the configuration invariants were removed (%d)." % len(CFG),
-                       "select -assert-min %d t:$check t:$assert" % len(CFG)]
+            # SPEC 2 keeps its fixed-configuration invariants; the chip's SPEC 1 copy is the general unit (GEN 1,
+            # FULL 0), whose only invariant is tx_st != T_JAM
+            n_inv = len(CFG) if sp == 2 else 1
+            script += ["# Stop with an error if the invariants were removed (%d)." % n_inv,
+                       "select -assert-min %d t:$check t:$assert" % n_inv]
         sby = "\n".join(["# %s: %s (formal/unreach/instrument.py)." % (job, what),
                          "[options]", "mode %s" % args.mode, "depth %d" % depth, "",
                          "[engines]", "smtbmc z3", "", "[script]"] + script +

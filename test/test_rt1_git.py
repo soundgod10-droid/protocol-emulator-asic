@@ -50,7 +50,11 @@ async def test_rt1_equiv_ref(dut):
     is not tracked; nothing else changes."""
     import hashlib
     rc, out, err = git("show", "f49819eec57fa4057805b83b926421552a1a7eaa:src/pe_slu.v")
-    assert rc == 0, err
+    if rc != 0:
+        # a shallow checkout (the CI test, coverage and FPGA jobs fetch one commit) has no f49819e; the formal
+        # workflow fetches the reference itself, so there is nothing to write here
+        dut._log.info("reference commit not in this clone, nothing written: %s" % err.strip())
+        return
     path = os.path.join(REPO, "formal", "pe_slu_ref.v")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(out)

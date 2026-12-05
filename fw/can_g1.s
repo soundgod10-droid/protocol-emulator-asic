@@ -195,6 +195,8 @@ sop:    LDI  r1, 0x10
         BCC  s_wd                ; transmit state 0 or 1: the armed frame has not started
         LDI  r1, 3
         ST   r1, TXST            ; the own frame is on the bus
+        LDI  r2, CFGT
+        LDX  r3, [r2]            ; r3 = MODE with the receiver off, written at the end of the frame
         JMP  bo
 s_wd:   LDI  r1, 5
         SHL  r1, 8

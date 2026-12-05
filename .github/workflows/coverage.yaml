@@ -157,15 +157,31 @@ jobs:
           python3 formal/unreach/run.py --prune build/cov/coverage_holes.csv --timeout 900 --rounds 20 | tee formal/unreach/build/summary.txt
           echo "::notice title=coverage exclusion proofs::$(sed -e 's/%/%25/g' formal/unreach/build/summary.txt | sed -e ':a;N;$!ba;s/\n/%0A/g')"
 
-      # Toggle exclusions: each excluded bit must be a constant of the helper after reset (Yosys simplification
-      # with the reset values as initial values); bits that the tests toggle (teeth) must not be constants.
-      - name: Constant bits behind the toggle exclusions
+      # Toggle points: a not-hit toggle point whose bit is a constant of the helper after reset (Yosys simplification
+      # with the reset values as initial values) is excluded; bits that the tests toggle (teeth) must not be constants.
+      - name: Constant bits behind the not-hit toggle points
         shell: bash
         run: |
           set -o pipefail
           python3 formal/unreach/consts.py gen
-          python3 formal/unreach/consts.py check | tee formal/unreach/build/consts.txt
+          python3 formal/unreach/consts.py triage --toggle-holes build/cov/coverage_toggle_holes.txt --csv formal/unreach/build/toggle_derived.csv
+          python3 formal/unreach/consts.py check --exclusions formal/unreach/build/toggle_derived.csv | tee formal/unreach/build/consts.txt
           echo "::notice title=toggle exclusion check::$(tail -n 12 formal/unreach/build/consts.txt | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')"
+
+      # The chip figure with the derived list: coverage/scope.py checks every listed point against the same
+      # coverage.dat (not hit, exists) and its proof status (PASS) before it counts the exclusion.
+      - name: Chip coverage with the derived exclusions
+        shell: bash
+        run: |
+          set -o pipefail
+          { cat formal/unreach/build/derived_exclusions.csv; tail -n +2 formal/unreach/build/toggle_derived.csv; } > formal/unreach/build/exclusions_derived.csv
+          python3 coverage/scope.py build/cov/coverage.dat --info info.yaml --src src \
+            --exclusions formal/unreach/build/exclusions_derived.csv --proofs formal/unreach/build/results.json \
+            > formal/unreach/build/coverage_summary.md
+          cat formal/unreach/build/coverage_summary.md
+          echo "## Coverage of the RTL tests with the derived exclusions" >> "$GITHUB_STEP_SUMMARY"
+          cat formal/unreach/build/coverage_summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=coverage summary with exclusions::$(sed -e 's/%/%25/g' formal/unreach/build/coverage_summary.md | sed -e ':a;N;$!ba;s/\n/%0A/g')"
 
       - name: Upload the proof jobs
         if: always()

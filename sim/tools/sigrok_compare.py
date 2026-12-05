@@ -171,7 +171,7 @@ def do_can(vcd, d, rec):
     s = [list(x) for x in s]
     ok, diffs = cmp_lists(p, s)
     n_eq = sum(1 for a, b in zip(p, s) if a == b)
-    rtr_diff = [i for i, (a, b) in enumerate(zip(p, s)) if a != b and a[2] is True]
+    rtr_diff = [i for i, (a, b) in enumerate(zip(p, s)) if a != b and len(a) > 2 and a[2] is True]
     return dict(equal_frames=n_eq, differing_remote_frames=rtr_diff,
                 sigrok_rule="sigrok 0.7.2 reads DLC data bytes after a remote frame too (can/pd.py lines 267-293), so the CRC and ACK of a remote frame with DLC > 0 are read from the wrong bits",
                 equal_after_rule=all(a == b for i, (a, b) in enumerate(zip(p, s)) if i not in rtr_diff) and len(p) == len(s),

@@ -534,7 +534,10 @@ def main():
             try:
                 how = place(srcs[f], edits[f], kind, comment, line, col, cond, label, flags[f])
             except (ValueError, AssertionError, IndexError) as e:
-                errors.append("%s %s: %s" % (job, pid, e))
+                if args.holes:
+                    skipped.append("%s %s: %s; not instrumented, stays a hole" % (job, pid, e))
+                else:
+                    errors.append("%s %s: %s" % (job, pid, e))
                 continue
             report.append((label, pid, how))
         # environment: free falling-edge DIN sample; module-level checks and invariants before endmodule

@@ -378,13 +378,15 @@ async def test_rt1_can_g1_chip_1m(dut):
     with a 13-cycle pin loop, then at -0.5 % with 9 cycles, on the same running chip. Thread 0 ends running with no
     LATE or ERR, the port with no PUSH_DROP or CMD_ERR."""
     log = Log(dut._log, "test_rt1_can_g1_chip_1m")
-    spi, bus, _ = await chip_start(dut, log, DELAY)
+    spi, bus, prog = await chip_start(dut, log, DELAY)
     host = Host(spi, bus)
+    tr = Trace(dut, bus, prog)
     lines = []
     for ppm, delay in ((5000, 13), (-5000, 9)):
         bus.set_delay(delay)
         btn = BT * (1 + ppm * 1e-6)
         node = Node(btn, round(0.8 * btn), name=f"node{ppm:+d}")
+        c_start = bus.c
         start = await join(bus, node)
         r0, f0 = len(host.results), len(host.rx_frames)
         err = await exchange(host, bus, node, CHIP_FRAMES, NODE_FRAMES)

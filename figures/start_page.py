@@ -40,7 +40,8 @@ def job(run, prefix):
 def coverage(cov):
     """(scope rows {name: (line, branch, toggle)}, copy rows {copy: (line, branch, toggle)}, unit rows) from the
     coverage artifact: coverage_summary.md and, for the instances outside the chip, coverage.dat."""
-    md = rp.find(art(cov, "coverage"), "coverage_summary.md")
+    # the unreach job's summary has the chip-with-exclusions figure (derived list); the coverage job's the raw and chip rows
+    md = rp.find(art(cov, "coverage-unreach"), "coverage_summary.md") or rp.find(art(cov, "coverage"), "coverage_summary.md")
     scopes, copies, units = {}, {}, {}
     if md:
         for line in open(md, encoding="utf-8"):

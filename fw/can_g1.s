@@ -25,7 +25,9 @@
 ;   2, f   the unit's STATUS at the end of that frame: bit 6 CRC correct, 8 stuff error, 9 a word was lost,
 ;          1 the ACK was armed late; the host gets the frame length from the DLC in the words
 ;   3, r   the result of the own frame: 0 acknowledged, 1 not acknowledged, 2 arbitration lost (the frame is sent
-;          again after the winner's frame; no host action), 3 bit error (the frame is dropped)
+;          again after the winner's frame; no host action), 3 bit error (the frame is dropped); bit 4 set when the
+;          unit's TXLATE flag was set at the end of the frame (the start time had a lead under 4 cycles and the
+;          frame started 4 cycles after the write; the frame itself is complete, docs/helpers.md TXTIME)
 ;   The host must take the words at least as fast as they come (two a frame word, every 16 bits of the line, and
 ;   up to four at the end of a frame); a full FIFO holds the thread.
 ;

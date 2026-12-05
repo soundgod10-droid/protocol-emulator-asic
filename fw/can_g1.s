@@ -48,7 +48,7 @@
 ;   again after that frame; a start within the same 16 cycles is an arbitration, decided by the unit's bit
 ;   monitor.
 ; Limits: no error frames, overload frames or error counters (as fw/can.s); a frame of another node that starts
-;   while this node's start is armed (the 136 cycles before the planned start) is received, this node's frame
+;   while this node's start is armed (the ARMT = 200 cycles before the planned start) is received, this node's frame
 ;   waits; the own frame is not reported back as words.
 
         .equ U, 16

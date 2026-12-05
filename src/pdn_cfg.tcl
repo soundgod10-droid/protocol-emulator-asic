@@ -339,6 +339,8 @@ proc macro_pdn_grid_check { net_name } {
 }
 
 proc macro_pdn_check {} {
+    # the same-net pin breaks the stripes cross, {x1 y1 x2 y2} in database units, for macro_pdn_grid_check
+    set ::macro_pdn_gaps [list]
     set block [ord::get_db_block]
     set layer $::env(PDN_VERTICAL_LAYER)
     set dbu [$block getDbUnitsPerMicron]

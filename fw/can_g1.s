@@ -226,17 +226,18 @@ bf:     IOR  r0, USTAT
         PUSH r1                  ; 1, word
         JMP  bf
 
-; ---- the own frame on the bus. r2 temporary.
+; ---- the own frame on the bus. r2 temporary, r3 = MODE with the receiver off. While words are left, the loop
+; feeds the transmit buffer (the frame cannot end before its last word is in the buffer); then the 8-slot loop
+; bo2 finds the end of frame within 47 cycles and e_own switches the receiver off within 55, before the ACK edge
+; comes back (t + 68 at a 9-cycle loop). The own frame's words come back through the receiver and are not read
+; here: the receive buffer overflows (RXOVER, cleared at e_clr) and e_drain empties it.
 bo:     IOR  r0, USTAT
         MOV  r1, r0
         SHR  r1, 13              ; ARBLOST (bit 0), BITERR (bit 1)
         BNE  h_ab
-        MOV  r1, r0
-        ANDI r1, 0x28
-        BNE  bo_ev
         LD   r1, FLEFT
         CMPI r1, 0
-        BEQ  bo
+        BEQ  bo2
         IOR  r0, TXDATA          ; free words in the transmit buffer
         CMPI r0, 0
         BEQ  bo

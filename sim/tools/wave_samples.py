@@ -92,7 +92,7 @@ SAMPLES = [
            "Fast-mode, no clock stretching (write, repeated START, read with ACK and NACK, STOP, NACKed address)",
            "I2C", BOTH),
     sample("can", "test_rtl_can", "CAN 250 kbit/s, chip sends 5 frames", [CAN],
-           [dec("CAN", "can", {"rx": "can_rx"}, {"bitrate": 250_000, "samplePoint": 0.75}, expect=5)], (236, 2171.7),
+           [dec("CAN", "can", {"rx": "can_rx"}, {"bitrate": 250_000, "samplePoint": 0.75}, expect=5)], (236, 2166.0),
            "first configuration, from just after the bus model has set the bus to idle (the inputs are 0 before it): "
            "the chip sends 5 frames to a node at +0.5 % clock, loop delay 10 cycles", None, BOTH),
     sample("jtag", "test_rtl_jtag", "JTAG two-TAP chain, fw/jtag.s", [JTAG, HOST], [JTAG_DEC, HOST_DEC], (0, 413.5),

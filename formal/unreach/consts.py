@@ -238,9 +238,10 @@ def check(args):
         if pid.split(":")[4] != "toggle":
             continue
         teeth += 1
-        ok, why = nl.constant(pid)
+        moved = nl.relocate(pid, r.get("source", ""))
+        ok, why = nl.constant(moved or pid)
         print("tooth %s: %s" % (pid, "constant (wrong)" if ok else "not a constant, as expected (%s)" % why))
-        if ok or nl.source(pid) != r.get("source", "").strip():
+        if ok or moved is None:
             errors.append("tooth %s: the check accepts a bit that the tests toggle, or the row is stale" % pid)
     results = json.load(open(args.results, encoding="utf-8")) if os.path.isfile(args.results) else {}
     results.update(status)

@@ -47,7 +47,7 @@ async def test_rt1_git_dump(dut):
     dut._log.info("git dump: " + "; ".join(log))
 
 
-@cocotb.test()
+@cocotb.test(skip=IN_CI)
 async def test_rt1_equiv_ref(dut):
     """Writes formal/pe_slu_ref.v (src/pe_slu.v of commit f49819e, the USB-only helper) the way the formal workflow
     does before slu_usb_equiv.sby and slu_usb_equiv_mut.sby, so that both jobs can run on this workstation. The file

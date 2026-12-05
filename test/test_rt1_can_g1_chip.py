@@ -186,6 +186,60 @@ class Host:
         return done()
 
 
+class Trace:
+    """RTL-only view for the diagnosis of a failure (nothing at gate level, where the netlist has no RTL names):
+    thread 0's PC in each of its slots, the cycles in which the unit's RXEOP flag rises, with the bus cycle."""
+
+    def __init__(self, dut, bus, prog):
+        self.dut, self.bus, self.prog = dut, bus, prog
+        self.pcs, self.eops = [], []
+        try:
+            self.core = dut.user_project.u_proc.u_core
+            self.unit = dut.user_project.u_proc.u_usb
+            self.task = cocotb.start_soon(self.run())
+        except AttributeError:
+            self.core = None
+
+    async def run(self):
+        fe = FallingEdge(self.dut.clk)
+        prev = 0
+        while not self.bus.stop:
+            await fe
+            now = int(self.core.now.value)
+            if now & 3 == 0:
+                st = self.core.st0.value.to_unsigned()
+                self.pcs.append((self.bus.c, (st >> 80) & 0x1FF))
+            s = int(self.unit.sticky.value)
+            if (s >> 5) & 1 and not (prev >> 5) & 1:
+                self.eops.append((self.bus.c, now))
+            prev = s
+
+    def line(self, pc):
+        ln, text = self.prog.source.get(pc, (0, ""))
+        return f"{pc}:{ln}:{text.strip()[:28]}"
+
+    def report(self, window=320, last=40):
+        """Lines: for each RXEOP rise the bus changes and the PCs (compressed) in the window after it; the last PCs."""
+        if self.core is None:
+            return ["no RTL state at gate level"]
+        out = []
+        for c0, now in self.eops[:8]:
+            ch = [(c - c0, v) for c, v in self.bus.changes if c0 - 120 <= c <= c0 + window]
+            pcs = [(c - c0, pc) for c, pc in self.pcs if c0 <= c <= c0 + window]
+            comp = []
+            for d, pc in pcs:
+                if not comp or comp[-1][1] != pc:
+                    comp.append((d, pc))
+            out.append(f"RXEOP at bus cycle {c0} (now {now}): bus changes (cycles after it, level) {ch}; PCs after it "
+                       f"{[(d, self.line(pc)) for d, pc in comp[:60]]}")
+        tail = []
+        for c, pc in self.pcs[-last:]:
+            if not tail or tail[-1][1] != pc:
+                tail.append((c, pc))
+        out.append(f"last PCs of thread 0 (bus cycle, pc:line:text) {[(c, self.line(pc)) for c, pc in tail]}")
+        return out
+
+
 async def chip_start(dut, log, delay):
     """Chip reset, program and configuration table through the host port, the TXA pin, START."""
     prog = pe_asm.assemble_file(FW)

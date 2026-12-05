@@ -512,3 +512,50 @@ async def test_rt1_can_g1_chip_rate(dut):
     assert "ack" not in node.results, list(node.results)
     await status_clean(spi, log)
     bus.stop = True
+
+
+LOOPS = (2, 5, 9, 13, 17, 21, 25, 29)           # pin loops of the sweep, cycles: 33 ns to 483 ns
+
+
+@cocotb.test()
+async def test_rt1_can_g1_chip_loop(dut):
+    """Pin-loop sweep for the condition of the rate claim: on one running chip, with the node at +0.5 %, each pin
+    loop of LOOPS (TXA pin to RXD pin, cycles) in turn: the chip sends CHIP_FRAMES[1:3] (DLC 0 and DLC 1) and the
+    node NODE_FRAMES[:2], every frame acknowledged and reported as in _1m. The sweep stops at the first loop that
+    fails (the firmware's state after a failure is not a fresh one), so the result is the largest loop of an unbroken
+    run of passes from the smallest. Predicted before the first run: every loop passes up to about 22 cycles, where
+    the ACK read of an own frame (105 to 108 cycles after the end of frame, fw/can_g1.s header) no longer sees the
+    other node's ACK, which is dominant at the RXD pin 2 x loop after the slot starts; the bit monitor alone would
+    allow up to the decision point minus the resynchronisation window, 36 cycles. The loops of _1m (9 and 13) must
+    pass; the others are measured and logged."""
+    log = Log(dut._log, "test_rt1_can_g1_chip_loop")
+    spi, bus, prog = await chip_start(dut, log, LOOPS[0])
+    host = Host(spi, bus)
+    tr = Trace(dut, bus, prog)
+    cf, nf = CHIP_FRAMES[1:3], NODE_FRAMES[:2]
+    results = []
+    for delay in LOOPS:
+        bus.set_delay(delay)
+        btn = BT * 1.005
+        node = Node(btn, round(0.8 * btn), name=f"node{delay}")
+        c_start = bus.c
+        await join(bus, node)
+        r0, f0 = len(host.results), len(host.rx_frames)
+        err = await exchange(host, bus, node, cf, nf)
+        f = err or fault(host, node, cf, nf, r0, f0, expect_lost=0)
+        bus.nodes.remove(node)
+        results.append((delay, f))
+        log.info(f"pin loop {delay} cycles ({delay * CLK_PS / 1000:.0f} ns): {'PASS' if f is None else 'FAIL: ' + f}; "
+                 f"{describe(host, node, r0, f0)}")
+        if f is not None:
+            log.info(timeline(host, bus, node))
+            for line in tr.report(c_start):
+                log.info(line)
+            break
+    st = await spi.read_status()
+    passed = [d for d, f in results if f is None]
+    first_fail = next(((d, f) for d, f in results if f is not None), None)
+    log.info(f"pin-loop sweep: passed {passed} cycles; first failure {first_fail}; host status running "
+             f"{st['running']}, late {st['late']}, err {st['err']}, cmd_err {st['cmd_err']}, push_drop {st['push_drop']}")
+    bus.stop = True
+    assert all(d in passed for d in (9, 13)), results

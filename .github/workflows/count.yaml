@@ -70,7 +70,7 @@ jobs:
               if git cat-file -e "$sha^{commit}" 2>/dev/null && git diff --quiet "$sha" HEAD -- src; then GL="$id"; break; fi
             done
             n=0
-            for line in $(gh run list -R "$REPO" -w gl_fw.yaml -s success -L 30 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
+            for line in $(gh run list -R "$REPO" -w gl_fw.yaml -s success -L 100 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
               id=${line%%:*}; sha=${line##*:}
               if [ $n -lt 40 ] && git cat-file -e "$sha^{commit}" 2>/dev/null && git diff --quiet "$sha" HEAD -- src; then GL="$GL $id"; n=$((n + 1)); fi
             done

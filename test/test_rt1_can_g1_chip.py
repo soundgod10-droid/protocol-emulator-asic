@@ -222,12 +222,13 @@ class Trace:
         ln, text = self.prog.source.get(pc, (0, ""))
         return f"{pc}:{ln}:{text.strip()[:28]}"
 
-    def report(self, window=320, last=40):
-        """Lines: for each RXEOP rise the bus changes and the PCs (compressed) in the window after it; the last PCs."""
+    def report(self, since=0, window=320, last=40):
+        """Lines: for each of the first 8 RXEOP rises from bus cycle `since` on, the bus changes and the PCs
+        (compressed) in the window after it; the last PCs."""
         if self.core is None:
             return ["no RTL state at gate level"]
         out = []
-        for c0, now in self.eops[:8]:
+        for c0, now in [e for e in self.eops if e[0] >= since][:8]:
             ch = [(c - c0, v) for c, v in self.bus.changes if c0 - 120 <= c <= c0 + window]
             pcs = [(c - c0, pc) for c, pc in self.pcs if c0 <= c <= c0 + window]
             comp = []

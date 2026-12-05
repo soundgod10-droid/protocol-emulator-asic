@@ -604,6 +604,8 @@ def main():
                 fh.write("%s %s\n  %s\n  src : %s\n  copy: %s\n" % (label, pid, how, lines[f][line - 1].strip(),
                                                                    copy_lines[f][line - 1].strip()))
         print("%s: SPEC %d, %d point(s), %s" % (job, sp, len(report), what))
+    for s in skipped:
+        print("skipped: " + s)
     for err in errors:
         print("ERROR: " + err)
     return 1 if errors else 0

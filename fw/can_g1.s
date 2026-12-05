@@ -333,9 +333,13 @@ e_own:  LDI  r0, 0
         IOR  r1, ULINE
         SHR  r1, 2
         ANDI r1, 1               ; DIN: 0 = dominant = acknowledged
+        IOR  r0, USTAT
+        ANDI r0, 2               ; TXLATE: the frame started late
+        SHL  r0, 3
+        OR   r1, r0              ; result bit 4
         LDI  r0, 3
         PUSH r0
-        PUSH r1                  ; 3, 0 acknowledged; 3, 1 not acknowledged
+        PUSH r1                  ; 3, 0 acknowledged; 3, 1 not acknowledged; bit 4 started late
         LDI  r0, 0
         ST   r0, TXST
 

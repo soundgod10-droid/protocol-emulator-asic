@@ -120,15 +120,25 @@ jobs:
         if: steps.tests.outcome == 'failure'
         run: exit 1
 
-  # The proofs behind coverage/exclusions.csv (formal/unreach/): each excluded point must be proved unreachable
-  # (PASS), and each tooth (a point the tests reach, planted as an exclusion) must give a counterexample. A changed
-  # source line makes its row stale and stops instrument.py.
+  # The exclusion list of the chip figure is derived from this run's own holes (formal/unreach/): the not-hit line and
+  # branch points of the helper copies go through a bounded cover (a reached point is reachable and stays a hole), the
+  # rest through k-induction (a point that is not proved stays a hole); the not-hit toggle points through the
+  # constant-bit check (consts.py). Each tooth (a point the tests reach, planted as an exclusion) must give a
+  # counterexample. The job then writes the chip-with-exclusions figure from the same coverage.dat with the derived
+  # list and the proof results, so the list cannot be stale.
   unreach:
+    needs: coverage
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 330
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
+
+      - name: Coverage data and holes of this run
+        uses: actions/download-artifact@v7
+        with:
+          name: coverage
+          path: build/cov
 
       - name: Install Yosys, SymbiYosys and Z3 (OSS CAD Suite)
         uses: YosysHQ/setup-oss-cad-suite@v4

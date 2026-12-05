@@ -500,21 +500,24 @@ def main():
                 if r["point"].split(":")[4:5] == ["toggle"]:
                     continue        # toggle points: formal/unreach/consts.py
                 rows.append((r["point"], r["proof"], r.get("source", ""), r.get("cond", ""), tooth))
-    jobs, errors = {}, []
+    jobs, errors, skipped = {}, [], []
     for pid, proof, source, cond, tooth in rows:
         pid = pid.strip()
         copy, f, line, col, kind, comment = pid.split(":", 5)
-        line = int(line)
-        text = lines[f][line - 1].strip() if 0 < line <= len(lines[f]) else None
-        if text != source.strip():
-            errors.append("%s: source line changed or missing (stale row): %r" % (pid, text))
+        # the point keeps its id (the coverage run's line); the assertion goes to the line that holds its text today
+        line = relocate(lines[f], int(line), source)
+        if line is None:
+            if args.holes:
+                skipped.append("%s: source line changed or missing; not instrumented, stays a hole" % pid)
+            else:
+                errors.append("%s: source line changed or missing (stale row)" % pid)
             continue
         for job in proof.strip().split("+"):
             if not (job.endswith("usb") or job.endswith("eth")):
                 errors.append("job %s: the name must end in usb (SPEC 1) or eth (SPEC 2)" % job)
                 continue
             jobs.setdefault(job, {"tooth": tooth, "points": []})["points"].append(
-                (pid, f, line, int(col), kind, comment, cond.strip() or conds.get(pid, "")))
+                (pid, f, line, int(col), kind, comment, cond.strip() or conds.get(cond_key(pid, source), "")))
     if errors:
         print("\n".join("ERROR: " + e for e in errors))
         return 1

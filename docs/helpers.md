@@ -34,7 +34,7 @@ Port p of a helper is I/O port 16 + p (USB) or 32 + p (10BASE-Te).
 | 9 | CRCB | CRC B register (CRC5, USB) | - |
 | 10 | TSTAMP | now[15:0] at the event: USB end of packet, 10BASE-Te end of frame | - |
 | 11 | LINE | bit 0 AUX0, 1 AUX1, 2 DIN, 3 carrier, 7:4 receive state | - |
-| 12 | CFGADR | - | configuration index (+1 after each CFGDAT write); writable: 8 = SEL in both helpers, and 0 = MODE, 1 = TXPER, 18 = LTC in the USB helper (section 6) |
+| 12 | CFGADR | - | configuration index (+1 after each CFGDAT write); writable: every index 0 to 24 on the general line unit (section 7; the clocked and NRZ modes of section 6 use 0 = MODE, 1 = TXPER, 18 = LTC), and 8 = SEL on the 10BASE-Te helper |
 | 13 | CFGDAT | - | configuration word: SEL bits 3:0 DIN input, 7:4 AUX0 input, 11:8 AUX1 input (input numbers of docs/isa.md 5.1; 13 to 15 = none), 15:12 clocked sample delay (section 6) |
 | 14 | TXLAST | - | add the last word of the frame (its bit count from TXCTRL bits 4:0) |
 

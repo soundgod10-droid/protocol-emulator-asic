@@ -62,6 +62,99 @@ async def test_rt1_equiv_ref(dut):
                   (len(out), out.count("\n"), hashlib.sha256(out.encode("utf-8")).hexdigest()))
 
 
+GDS_GAP_SCRIPT = '''
+import pya
+GDS = @GDS@
+OUT = @OUT@
+BOXES = @BOXES@
+WINDOWS = @WINDOWS@
+ly = pya.Layout()
+ly.read(GDS)
+top = ly.top_cell()
+dbu = ly.dbu
+lines = ["gds " + GDS, "top %s dbu %g bbox %s" % (top.name, dbu, top.dbbox())]
+for name, x1, y1, x2, y2 in BOXES:
+    dbox = pya.DBox(x1, y1, x2, y2)
+    box = dbox.to_itype(dbu)
+    lines.append("")
+    lines.append("box %s %s area %.4f um2" % (name, dbox, dbox.area()))
+    for li in ly.layer_indexes():
+        info = ly.get_info(li)
+        reg = pya.Region(top.begin_shapes_rec_touching(li, box))
+        inside = reg & pya.Region(box)
+        if inside.is_empty():
+            continue
+        lines.append("  layer %d/%d: %.4f um2 inside the box, %d polygons touch it" %
+                     (info.layer, info.datatype, inside.area() * dbu * dbu, reg.count()))
+        it = top.begin_shapes_rec_touching(li, box)
+        n = 0
+        while not it.at_end() and n < 40:
+            sh = it.shape()
+            kind = "text" if sh.is_text() else ("path" if sh.is_path() else "polygon")
+            lines.append("    %s in cell %s: bbox %s" % (kind, it.cell().name, it.dtrans() * sh.dbbox()))
+            n += 1
+            it.next()
+with open(OUT + "/gds_gap.txt", "w") as f:
+    f.write("\\n".join(lines) + "\\n")
+lv = pya.LayoutView()
+lv.load_layout(GDS, True)
+lv.max_hier()
+lv.add_missing_layers()
+for name, x1, y1, x2, y2 in WINDOWS:
+    for only in (None, 50):
+        for lp in lv.each_layer():
+            lp.visible = (only is None) or (lp.source_layer == only)
+        lv.zoom_box(pya.DBox(x1, y1, x2, y2))
+        lv.save_image(OUT + "/gds_gap_%s_%s.png" % (name, "all" if only is None else "m%d" % only), 900, 1300)
+'''
+
+
+@cocotb.test()
+async def test_rt1_gds_gap(dut):
+    """Reads a final GDS of a gds run (the macro layouts are merged into it) at the eight places where the power-grid
+    checker of LibreLane 3.1.0.dev8 reports a shorted shape (a VPWR stripe over the Metal4 obstruction between the
+    VDD! and VDDARRAY! pins of the SRAM macros), with KLayout in batch mode: every shape of every layer in each box,
+    the area of each layer inside it, and images of one place per macro (all layers, Metal4 only). The macro LEF's
+    Metal4 obstruction is a cover (the macro area minus every pin bloated by 0.26 um), so only the GDS says what metal
+    lies in the gap. Changes nothing in the repository; writes build/rt1/gds_gap.txt and gds_gap_*.png."""
+    import shutil
+    gds = os.environ.get("RT1_GDS", os.path.join(os.path.dirname(OUT), "gh-run-47486039083", "tt_submission",
+                                                 "tt_um_soundgod10_droid_protocol_emulator.gds"))
+    assert os.path.isfile(gds), gds
+    r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "(Get-Process klayout* -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Path)"],
+                       capture_output=True, text=True)
+    cands = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
+    cands += [shutil.which("klayout_app"), shutil.which("klayout"),
+              r"C:\Program Files\KLayout\klayout_app.exe", r"C:\Program Files (x86)\KLayout\klayout_app.exe",
+              os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "KLayout", "klayout_app.exe"),
+              os.path.join(os.environ.get("APPDATA", ""), "KLayout", "klayout_app.exe")]
+    exe = next((c for c in cands if c and os.path.isfile(c)), None)
+    assert exe, cands
+    # the PSM-0043 boxes of openroad-generatepdn.log (gds 47458195333): x of the 4 VPWR stripes over each macro,
+    # y of the macro's Metal4 obstruction between VDD! and VDDARRAY!
+    boxes = [("dmem_c%d" % k, x, 331.255, x + 2.1, 337.375) for k, x in enumerate((364.430, 431.870, 499.310, 566.750))]
+    boxes += [("pmem_c%d" % k, x, 186.135, x + 2.1, 192.255) for k, x in enumerate((27.230, 94.670, 162.110, 229.550))]
+    windows = [("dmem_c0", 357.0, 322.0, 374.0, 347.0), ("pmem_c0", 20.0, 177.0, 37.0, 202.0)]
+    os.makedirs(OUT, exist_ok=True)
+    out = OUT.replace("\\", "/")
+    script = os.path.join(OUT, "gds_gap.py")
+    with open(script, "w", encoding="utf-8") as f:
+        f.write(GDS_GAP_SCRIPT.replace("@GDS@", repr(gds.replace("\\", "/"))).replace("@OUT@", repr(out))
+                .replace("@BOXES@", repr(boxes)).replace("@WINDOWS@", repr(windows)))
+    rep = os.path.join(OUT, "gds_gap.txt")
+    if os.path.isfile(rep):
+        os.remove(rep)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
+    r = subprocess.run([exe, "-z", "-nc", "-rx", "-r", script], capture_output=True, text=True, env=env, timeout=900)
+    dut._log.info("klayout %s rc %d\n%s%s" % (exe, r.returncode, r.stdout[-2000:], r.stderr[-2000:]))
+    assert os.path.isfile(rep), "no report written"
+    for ln in open(rep, encoding="utf-8").read().splitlines():
+        if ln.startswith(("gds", "top", "box", "  layer")):
+            dut._log.info(ln)
+    dut._log.info("images: %s" % ", ".join(sorted(n for n in os.listdir(OUT) if n.startswith("gds_gap_") and n.endswith(".png"))))
+
+
 @cocotb.test()
 async def test_rt1_unreach_local(dut):
     """Local run of the derived-exclusion flow of the coverage workflow (formal/unreach/instrument.py, run.py --prune,

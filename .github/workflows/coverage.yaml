@@ -154,7 +154,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python3 formal/unreach/run.py --prune build/cov/coverage_holes.csv --timeout 900 --rounds 20 | tee formal/unreach/build/summary.txt
+          # 600 s per SymbiYosys run and 12 rounds per proof job: a run that reaches its limit proves nothing and its
+          # points stay holes (run.py), so the job ends inside its time limit with a truthful figure.
+          python3 formal/unreach/run.py --prune build/cov/coverage_holes.csv --timeout 600 --rounds 12 | tee formal/unreach/build/summary.txt
           echo "::notice title=coverage exclusion proofs::$(sed -e 's/%/%25/g' formal/unreach/build/summary.txt | sed -e ':a;N;$!ba;s/\n/%0A/g')"
 
       # Toggle points: a not-hit toggle point whose bit is a constant of the helper after reset (Yosys simplification

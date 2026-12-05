@@ -12,6 +12,10 @@ import cocotb
 
 OUT = r"C:\Users\ssher\fallout-sandbox\bridge_workspace\build\rt1"
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+# These helpers read files and programs of this workstation (a downloaded GDS, KLayout, the research branches), so
+# they run here only. In GitHub Actions they are skipped: the GDS-gap helper made the test, coverage and FPGA runs
+# of the fourth and fifth push of rt1-g1 fail (its GDS file and KLayout do not exist on a runner).
+IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 
 
 def git(*args):

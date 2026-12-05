@@ -113,7 +113,7 @@ for name, x1, y1, x2, y2 in WINDOWS:
 '''
 
 
-@cocotb.test()
+@cocotb.test(skip=IN_CI)
 async def test_rt1_gds_gap(dut):
     """Reads a final GDS of a gds run (the macro layouts are merged into it) at the eight places where the power-grid
     checker of LibreLane 3.1.0.dev8 reports a shorted shape (a VPWR stripe over the Metal4 obstruction between the

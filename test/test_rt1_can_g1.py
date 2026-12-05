@@ -604,6 +604,11 @@ async def test_rt1_can_g1_wave(dut):
     60 cycles, the bit monitor's flag at data bit 0, the transmitter's stop. Writes test/output/rt1_can_g1_wave.gtkw
     with the markers (A SOF on the bus, B SOF on DIN, C and D the first two decision points, E ARBLOST, F dump off)."""
     await slu_reset(dut)
+    if not hasattr(dut, "dump_off"):
+        # the dump window is a feature of the Icarus bench (test/tb.v); the Verilator coverage build has no dump_off,
+        # and the scenario itself is checked by test_rt1_can_g1_1m
+        dut._log.info("no dump_off in this bench: the waveform window is not written")
+        return
     dut.dump_off.value = 1
     log = FileLog(dut._log, "test_rt1_can_g1_wave")
     marks = {}

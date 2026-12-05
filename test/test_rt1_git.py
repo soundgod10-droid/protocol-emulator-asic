@@ -91,9 +91,10 @@ async def test_rt1_unreach_local(dut):
     env["SBY"] = sby or "sby"
     if sby and "yowasp" in sby.lower():
         # yowasp-sby looks for plain "yosys" and "yosys-smtbmc" and stops with "COMMAND NOT FOUND" without these
-        env["SBY_ARGS"] = " ".join("--%s %s" % (opt, shutil.which("yowasp-" + tool))
+        env["SBY_ARGS"] = " ".join("--%s %s" % (opt, which("yowasp-" + tool))
                                    for opt, tool in (("yosys", "yosys"), ("smtbmc", "yosys-smtbmc"),
-                                                     ("abc", "yosys-abc")) if shutil.which("yowasp-" + tool))
+                                                     ("abc", "yosys-abc")) if which("yowasp-" + tool))
+    out = ["z3 %s" % shutil.which("z3")]
     out = []
 
     def run(*cmd):

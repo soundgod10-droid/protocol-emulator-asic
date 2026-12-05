@@ -33,10 +33,16 @@
 ; sees the bus a loop delay late):
 ;   ACK of another node's frame: a frame of one dominant bit at t + 68 (the ACK slot of the sender begins about
 ;   t + 58 at its pins; the bit is armed within 60 cycles of t: see the loop at bf). The ACK word is put in the
-;   transmit buffer at the start of the frame, so only the start time is written at the end.
-;   Own frame: the ACK slot is read on the line (LINE bit 2) at t + 100, the middle of the slot as the receiver
-;   sees it. The receiver is off from t to t + 200 (the ACK edge is not a start of frame) and on again in the
-;   ACK delimiter. A frame of this node starts at t + 768 of the last end of frame (inside the third bit of the
+;   transmit buffer at the start of the frame, so only the start time is written at the end. The receiver is
+;   switched off right after the arming (about t + 65), before the own ACK edge comes back to it (t + 69 plus the
+;   loop delay), and on again at t + 200, in the ACK delimiter.
+;   Own frame: measured in the chip (test_rt1_can_g1_chip, the other node at -0.5 % and +0.5 %), the other
+;   node's ACK bit is on the bus from t + 57 to t + 117 and reaches the receiver 2 cycles plus the loop delay
+;   later (t + 68 to t + 128 at a 9-cycle loop). The receiver is switched off within 55 cycles of t (the 8-slot
+;   loop bo2 finds the end of frame within 47), before that edge; the ACK slot is read on the line (LINE bit 2)
+;   at t + 105 to t + 108 (TWAIT to t + 100, the read in the next slot); the receiver is on again at t + 200. A
+;   first version read the line after the receiver-off writes, 114 to 134 cycles after t, and missed the ACK of
+;   the -0.5 % node at a 9-cycle loop. A frame of this node starts at t + 768 of the last end of frame (inside the third bit of the
 ;   intermission, 10 cycles before its end), or 300 cycles after the host's words when the bus has been idle
 ;   longer. A frame of another node that starts first makes the thread withdraw its armed frame and plan it
 ;   again after that frame; a start within the same 16 cycles is an arbitration, decided by the unit's bit

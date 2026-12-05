@@ -397,6 +397,8 @@ async def test_rt1_can_g1_chip_1m(dut):
         log.info(lines[-1])
         if f is not None:
             log.info(timeline(host, bus, node))
+            for line in tr.report(c_start):
+                log.info(line)
         assert f is None, lines[-1]
     await status_clean(spi, log)
     bus.stop = True

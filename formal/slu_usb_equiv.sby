@@ -18,17 +18,24 @@ read_verilog -sv pe_slu_loop.v pe_slu.v
 read_verilog -sv slu_usb_equiv_fv.v
 hierarchy -check
 proc
+# The f49819e helper instantiates pe_slu_loop without its later ports sp, fall_only and step. They get the fixed
+# values of that commit's loop at the cell itself, before the flatten (cd u: the module of cell u of slu_equiv_old),
+# so that every wire below them is driven; a connect -set on the flattened wire u.u_loop.sp left the loop's inner
+# copies (u.u_loop.u_a.sp and the others) without a driver, 44 problems in check -assert.
+cd slu_equiv_old
+cd u
+connect -port u_loop sp 6'b000000
+connect -port u_loop fall_only 1'b0
+connect -port u_loop step 1'b1
+cd ..
 flatten
 cd slu_equiv_old
 connect -set uadr u.cfg_adr
-# the f49819e helper instantiates pe_slu_loop without its later ports: the fixed values of that commit's loop
-connect -set u.u_loop.sp 6'b000000
-connect -set u.u_loop.fall_only 1'b0
-connect -set u.u_loop.step 1'b1
 cd slu_equiv_new
 connect -set uadr u.cfg_adr
 cd ..
-check -assert
+# the two flattened units; the unused copy of the reference module with the default parameters is not checked
+check -assert slu_equiv_old slu_equiv_new
 async2sync
 opt_clean
 equiv_make slu_equiv_old slu_equiv_new slu_equiv

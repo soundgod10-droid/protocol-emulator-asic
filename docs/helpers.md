@@ -99,9 +99,9 @@ Found while writing the USB device and 10BASE-T station programs (`fw/usb_dev.s`
 | Own packets on USB | a transceiver feeds the device's own packets back into the receiver | after TXDONE, clear the receive flags and read the receive buffer empty |
 | LINKPULSE (10BASE-Te) | the first preamble half bit of a frame can set it before the carrier is up | look at CARRIER first; clear LINKPULSE at the end of each frame |
 
-## 6 Clocked and NRZ modes of the USB helper
+## 6 Clocked and NRZ modes (general line unit)
 
-The USB helper also sends and receives clocked serial lines (SPI controller, JTAG, the SWD clock) and NRZ lines (UART), so that these buses run at up to 15 MHz instead of the rates that a thread reaches with OUT and SAMPLE (docs/protocols.md). The thread writes four configuration words; after reset the helper is the USB helper again.
+The general line unit also sends and receives clocked serial lines (SPI controller, JTAG, the SWD clock) and NRZ lines (UART), so that these buses run at up to 15 MHz instead of the rates that a thread reaches with OUT and SAMPLE (docs/protocols.md). For these modes the thread writes four configuration words; after reset the unit is the USB helper again. Section 7 gives all 25 words.
 
 | Index | Word | Writable bits | Use |
 |---|---|---|---|

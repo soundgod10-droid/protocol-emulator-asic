@@ -41,3 +41,75 @@ async def test_rt1_git_dump(dut):
             f.write(out if rc == 0 else f"ERROR rc={rc}\n{err}")
         log.append(f"{name}: rc {rc}, {len(out)} chars")
     dut._log.info("git dump: " + "; ".join(log))
+
+
+@cocotb.test()
+async def test_rt1_unreach_local(dut):
+    """Local run of the derived-exclusion flow of the coverage workflow (formal/unreach/instrument.py, run.py --prune,
+    consts.py) on a hand-made holes list of five helper points and one point of another file, with the teeth: a check
+    of the scripts on this workstation before CI runs them. Expected: the two FULL-only points of the usb copy are
+    proved (elaboration removes them), the two evmask writes are reached in the triage and dropped, the rx_st default
+    item is dropped in a prove round or proved, the other-file row is filtered, both teeth FAIL."""
+    import csv
+    import shutil
+    import sys
+
+    build = "formal/unreach/build_local"
+    shutil.rmtree(os.path.join(REPO, build), ignore_errors=True)
+    os.makedirs(os.path.join(REPO, build))
+    src = open(os.path.join(REPO, "src", "pe_slu.v"), encoding="utf-8").read().splitlines()
+
+    def point(copy, text, kind, comment, token):
+        hits = [k + 1 for k, t in enumerate(src) if t.strip() == text]
+        assert len(hits) == 1, (text, hits)
+        line = hits[0]
+        col = src[line - 1].index(token) + 1
+        return [f"{copy}:pe_slu.v:{line}:{col}:{kind}:{comment}", copy, "pe_slu.v", line, col, kind, comment, text]
+
+    rows = [point("usb", "if (!jabber) begin", "branch", "if", "if"),
+            point("usb", "if (p_we && p_addr == 4'd3) evmask <= p_wdata;", "branch", "if", "if"),
+            point("usb", "if (FULL && jabber) tx_st <= T_IDLE;", "branch", "if", "if"),
+            point("eth", "if (p_we && p_addr == 4'd3) evmask <= p_wdata;", "branch", "if", "if"),
+            point("eth", "default: rx_st <= R_OFF;", "line", "case", "default"),
+            ["pe_core:pe_core.v:10:5:branch:if", "pe_core", "pe_core.v", 10, 5, "branch", "if", "x"]]
+    holes = build + "/holes.csv"
+    with open(os.path.join(REPO, holes), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["point", "copy", "file", "line", "col", "type", "comment", "source"])
+        w.writerows(rows)
+    sby = shutil.which("sby") or shutil.which("yowasp-sby")
+    yosys = shutil.which("yosys") or shutil.which("yowasp-yosys")
+    env = dict(os.environ, SBY=sby or "sby")
+    out = []
+
+    def run(*cmd):
+        r = subprocess.run([sys.executable, *cmd], cwd=REPO, capture_output=True, text=True, env=env,
+                           encoding="utf-8", errors="replace")
+        out.append("$ " + " ".join(cmd) + f"\nrc {r.returncode}\n" + r.stdout + r.stderr)
+        return r.returncode
+
+    rcs = {"teeth": run("formal/unreach/instrument.py", "--out", build)}
+    if sby:
+        rcs["prune"] = run("formal/unreach/run.py", "--prune", holes, "--build", build, "--results",
+                           build + "/results.json", "--derived", build + "/derived.csv", "--timeout", "600",
+                           "--rounds", "3")
+    else:
+        rcs["cover"] = run("formal/unreach/instrument.py", "--holes", holes, "--mode", "cover", "--out", build + "/triage")
+        rcs["prove"] = run("formal/unreach/instrument.py", "--holes", holes, "--mode", "prove", "--out", build)
+    if yosys:
+        rcs["gen"] = run("formal/unreach/consts.py", "gen", "--out", build, "--yosys", yosys)
+        rcs["check"] = run("formal/unreach/consts.py", "check", "--exclusions", build + "/none.csv", "--out", build,
+                           "--results", build + "/results.json")
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "unreach_local.txt"), "w", encoding="utf-8") as f:
+        f.write(f"sby {sby}\nyosys {yosys}\n" + "\n".join(out))
+    for name in ("results.json", "derived.csv", "dropped.txt"):
+        p = os.path.join(REPO, build, name)
+        if os.path.isfile(p):
+            dut._log.info("%s: %s" % (name, " ".join(open(p, encoding="utf-8").read().split())))
+    dut._log.info("unreach local: sby %s, yosys %s, rc %s" % (sby, yosys, rcs))
+    for block in out:
+        for ln in block.splitlines():
+            if ln.startswith(("unreach_", "tooth_", "triage_", "ERROR", "skipped", "derived", "constant-bit", "$ ")):
+                dut._log.info(ln)
+    assert rcs["teeth"] == 0 and all(v == 0 for v in rcs.values()), rcs

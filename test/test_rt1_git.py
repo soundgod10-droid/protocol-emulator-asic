@@ -89,14 +89,12 @@ async def test_rt1_unreach_local(dut):
     # stop with "SRE module mismatch" when they inherit them
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
     env["SBY"] = sby or "sby"
-    out = []
     if sby and "yowasp" in sby.lower():
         # yowasp-sby looks for plain "yosys" and "yosys-smtbmc" and stops with "COMMAND NOT FOUND" without these
         env["SBY_ARGS"] = " ".join("--%s %s" % (opt, which("yowasp-" + tool))
                                    for opt, tool in (("yosys", "yosys"), ("smtbmc", "yosys-smtbmc"),
                                                      ("abc", "yosys-abc")) if which("yowasp-" + tool))
     out = ["z3 %s" % shutil.which("z3")]
-    out = []
 
     def run(*cmd):
         r = subprocess.run([sys.executable, *cmd], cwd=REPO, capture_output=True, text=True, env=env,

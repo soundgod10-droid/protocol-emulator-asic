@@ -448,6 +448,23 @@ def jobs_of(copy, prefix):
     return [prefix + "_" + copy]
 
 
+def relocate(lines, line, source):
+    """The line that holds `source` today: `line` if its text is still there, else the one line with that text
+    (None if the text is on no line or on several), so that a row written for an older copy of the file follows a
+    moved line."""
+    src = source.strip()
+    if 0 < line <= len(lines) and lines[line - 1].strip() == src:
+        return line
+    hits = [k + 1 for k, t in enumerate(lines) if t.strip() == src]
+    return hits[0] if len(hits) == 1 else None
+
+
+def cond_key(pid, source):
+    """A condition row (conds.csv) is found by copy, file, kind, comment and source text, not by its line."""
+    copy, f, _line, _col, kind, comment = pid.strip().split(":", 5)
+    return (copy, f, kind, comment, source.strip())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exclusions", default="coverage/exclusions.csv")

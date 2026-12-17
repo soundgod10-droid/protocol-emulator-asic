@@ -137,6 +137,9 @@ nomatch: TNOW   8
 restart: TNOW   8
         OUT     SCL, 1          ; release SCL; idle sees the SEQ toggle at the first clock pulse after the START
         JMP     idle
+startc2: TNOW   8
+        OUT     SCL, 1          ; release the hold: the address byte goes on from its bit 1 (r2 = the pins at that rise)
+        JMP     startc
 data:   IOR     r2, PINS        ; a START after 7 bits: no memory write, no ACK
         XOR     r2, r3
         ANDI    r2, SEQ

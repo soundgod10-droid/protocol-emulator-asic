@@ -67,9 +67,11 @@
 ;   test/test_i2c_tgt_fmp.py measures the limits against a controller model written from UM10204 Rev. 7.0.
 ;
 ; Host words: none. The host loads the program, gives SCL and SDA (open drain) to thread 0 and SEQ (push-pull) to
-;   thread 1, and starts thread 0 at start and thread 1 at det.
+;   thread 1, and starts thread 0 at start, thread 1 at det and thread 2 at rec (thread 2 writes RT within 30
+;   cycles of its start; thread 0 clears the map for about 4,100 cycles before it releases the bus).
 ; Registers: thread 0: r0 byte with mark and state, r1 state, R/W or address, r2 pins or pointer, r3 the pins
-;   read at the last SCL rise (the SEQ reference); thread 1: r0 edge time, r1 pins, r2 the next SEQ level.
+;   read at the last SCL rise (the SEQ reference); thread 1: r0 SDA edge cycle, r1 pins, then rise - fall, r2 the
+;   next SEQ level, r3 = RT; thread 2: r0 the rise edge cycle or the stale time, r1 = RT, r2 = 20,000.
 
         .equ    SCL, UIO6
         .equ    SDA, UIO7

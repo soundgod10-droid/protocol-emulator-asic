@@ -322,6 +322,8 @@ def check(ctl, label):
     assert ctl.done, f"{label}: the controller did not finish ({len(ctl.results)} results)"
     assert not ctl.errors, f"{label}: {ctl.errors[:3]}"
     assert ctl.results == expected(), f"{label}: results {ctl.results}"
+    want = (ctl.t_low, ctl.t_high, ctl.t_low + ctl.t_high)
+    assert ctl.bus_times() == want, f"{label}: bus times (shortest LOW, HIGH, period) {ctl.bus_times()}, not {want}"
 
 
 def model_run(mode, t_low, t_high, hd, phase, **equ):

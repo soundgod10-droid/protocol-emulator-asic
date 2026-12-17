@@ -175,7 +175,7 @@ data:   IOR     r2, PINS        ; a START after 7 bits: no memory write, no ACK
         ANDI    r0, 0xFF        ; pointer byte
         LDI     r1, PTR
         STX     r0, [r1]
-        LDI     r0, SDAT        ; data bytes next
+        LDI     r0, SDAT + SDAT ; data bytes next (pre-shifted, see rbitw)
         JMP     ackd
 wr:     LDI     r1, PTR
         LDX     r2, [r1]        ; pointer

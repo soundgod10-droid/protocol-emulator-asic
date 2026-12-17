@@ -242,11 +242,31 @@ det:    LDI     r2, 0
         TNOW    8
         OUT     SEQP, r2        ; SEQ = 0 with OE = 1 from the start: thread 0 reads it back through PINS
         LDI     r2, 1           ; the next level
-det1:   WAIT    SDA, FALL, r0
+        LDI     r3, RT
+det1:   WAIT    SDA, FALL, r0   ; r0 = the SDA edge cycle (7 after the pin fall)
         IOR     r1, PINS        ; SCL as it was 5 to 8 cycles after the SDA fall at the pin
         ANDI    r1, 0x40
-        BEQ     det1            ; SCL low: a data change
-        TNOW    8
-        OUT     SEQP, r2        ; a START: toggle SEQ (on the pins 35 to 38 cycles after the SDA fall)
+        BEQ     det1            ; SCL low: a data change 0 to tLOW - 9 cycles after an SCL fall
+        LDX     r1, [r3]        ; the last SCL rise edge (thread 2), read 21 to 24 cycles after the SDA edge: after
+        SUB     r1, r0          ; the store of a rise 3 to 8 cycles after the SDA fall (isa 3.3). rise - fall
+        BMI     det2            ; negative: the last rise was before the fall, SCL high on both sides: a START
+        JMP     det1            ; 3 to 8: a data change 3 to 8 cycles before an SCL rise (SCL low before the fall)
+det2:   TNOW    8
+        OUT     SEQP, r2        ; a START: toggle SEQ (on the pins 49 to 52 cycles after the SDA fall)
         XORI    r2, 1
         JMP     det1
+
+; ----- thread 2 (rec): the time of the last SCL rise edge, in data word RT, for the START detector
+rec:    LDI     r1, RT
+        LDI     r2, 625
+        SHL     r2, 5           ; 20,000
+        NOW     r0
+        SUB     r0, r2
+        STX     r0, [r1]        ; RT = a time 20,000 cycles in the past, before the first START can come
+rec1:   NOW     r0
+        SUB     r0, r2          ; if no rise comes before the timeout, r0 keeps this: 20,000 to 24,000 cycles in the past
+        TNOW    0
+        TADD    4000            ; timeout 4,000 cycles on (the difference in thread 1 stays negative, no 16-bit wrap)
+        WAIT    SCL, RISE, r0, TO
+        STX     r0, [r1]        ; the rise edge cycle, stored 12 to 15 cycles after the rise edge
+        JMP     rec1            ; the next WAIT is issued 33 to 36 cycles after the rise edge (period >= 37)

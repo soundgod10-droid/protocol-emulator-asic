@@ -47,7 +47,9 @@
 ;   Transmit (read): each data bit is put on SDA HOLD cycles after the filtered SCL fall: the pin 24 cycles after
 ;   the pin fall, more than tf(max) 120 ns = 7 cycles after it (note [2]) and within tVD;DAT 0.45 us = 27 cycles.
 ;   After the 8th bit it holds SCL low, releases SDA for the controller's ACK, loads the next byte, releases SCL,
-;   and reads the ACK and SEQ at the rise of the ACK clock pulse.
+;   reads the ACK and SEQ at the rise of the ACK clock pulse and holds SCL low again after its fall while it tests
+;   them. On an ACK it puts bit 1 of the next byte on SDA inside that held low period and releases SCL TSU cycles
+;   later (note [3]); bits 2 to 8 follow the falls. On a NACK it takes the pointer back and releases SCL.
 ;   The map is data memory words MEM to MEM + 255 (one byte in each), the pointer is word PTR; thread 0 clears
 ;   them at the start (about 4,100 cycles).
 ;   A START inside a byte is handled in the receive direction (the byte is dropped). In the transmit direction the

@@ -154,7 +154,7 @@ bend:   MOV     r1, r0
         MOV     r1, r1
         BNE     rd
         TNOW    8
-        OUT     SDA, 0          ; ACK
+        OUT     SDA, 0, ACKO    ; ACK
         LDI     r0, SPTR        ; write: the pointer byte comes next
         JMP     ack
 nomatch: TNOW   8

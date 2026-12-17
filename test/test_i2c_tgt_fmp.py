@@ -213,10 +213,11 @@ def fault(m, ctl, want=None):
     return None
 
 
-def all_cases(t_low, t_high, phases=range(4), hds=(0, 7), mode="Fm+x", script=tg.SCRIPT, want=None):
-    """None if every phase and SDA change passes, else the first fault with its case."""
+def all_cases(t_low, t_high, phases=range(4), hds=(0, 7, None), script=tg.SCRIPT, want=None, mode="Fm+x"):
+    """None if every phase and SDA change passes, else the first fault with its case. hds: the controller's SDA
+    change after its SCL fall in cycles; None is the latest the standard allows, tLOW - 3 (tSU;DAT 50 ns)."""
     for hd in hds:
-        hd = min(hd, t_low - 3)  # tSU;DAT: the controller's SDA change at least 3 cycles before its release
+        hd = t_low - 3 if hd is None else min(hd, t_low - 3)  # tSU;DAT: the SDA change at least 3 cycles before the release
         for phase in phases:
             m, ctl = run(t_low, t_high, hd, phase, script, mode)
             f = fault(m, ctl, want)

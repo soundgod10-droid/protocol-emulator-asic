@@ -85,7 +85,7 @@ class FmpController(tg.I2cController):
         self.tf = tf
         self.scl_hold = []  # cycles from the SCL fall to the target's SCL pull-down
         self.vd = []  # cycles from the SCL fall to the target's data when the low period is not stretched
-        self.su_rel = []  # cycles from the target's data to the stretched SCL rise
+        self.su_rel = []  # cycles from the target's data to its own SCL release after a stretch (note [3])
         self.marks = []  # (cycle, line, level) of the target's output changes
 
     def __call__(self, c, uo, uio, oe):

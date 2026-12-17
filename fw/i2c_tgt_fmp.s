@@ -187,7 +187,7 @@ wr:     LDI     r1, PTR
         ANDI    r2, 0xFF
         LDI     r1, PTR
         STX     r2, [r1]        ; pointer + 1 (it wraps at 256)
-        LDI     r0, SDAT
+        LDI     r0, SDAT + SDAT ; pre-shifted, see rbitw
 ackd:   TNOW    8
         OUT     SDA, 0, ACKO    ; ACK
 ack:    TADD    TSU

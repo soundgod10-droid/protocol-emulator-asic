@@ -207,20 +207,29 @@ tbit:   WAIT    SCL, FALL, r2, CT ; the fall that ends the clock pulse before th
         TSYNC   8
         OUT     SCL, 1          ; release SCL: the ACK clock pulse
 txack:  WAIT    SCL, RISE, r2   ; the controller's ACK or NACK
-        IOR     r2, PINS
+        IOR     r2, PINS        ; SDA and SEQ, 5 to 8 cycles after the filtered rise
+        WAIT    SCL, FALL, r1, CT ; issued 9 to 12 cycles after the filtered rise, before the fall (as last8)
+        TADD    HOLD
+        OUT     SCL, 0          ; hold SCL low while the ACK is tested: the pin 24 cycles after the pin fall
         XOR     r3, r2
         ANDI    r3, SEQ
-        BNE     startc          ; a START instead: bit 1 of an address byte
+        BNE     startc2         ; a START instead: bit 1 of an address byte
         MOV     r3, r2
         ANDI    r2, 0x80
         BNE     nack
-        LDI     r1, 8
+        TNOW    8
+        OUT     SDA, r0<<       ; bit 1 of the next byte, inside the held low period
+        TADD    TSU
+        OUT     SCL, 1          ; release SCL TSU cycles after the data (note [3]): the clock pulse of bit 1
+        LDI     r1, 7           ; bits 2 to 8 follow the falls
         JMP     tbit
 nack:   LDI     r1, PTR         ; the byte loaded after the last one is not sent: pointer back
         LDX     r2, [r1]
         ADDI    r2, -1
         ANDI    r2, 0xFF
         STX     r2, [r1]
+        TNOW    8
+        OUT     SCL, 1          ; release SCL: the controller sends a STOP or a repeated START
         JMP     idle
 
 ; ----- thread 1 (det): START detector

@@ -197,7 +197,7 @@ ack:    TADD    TSU
         OUT     SDA, 1          ; release SDA after the ACK clock pulse: the pin 24 cycles after the pin fall
         JMP     rbit
 rd:     TNOW    8
-        OUT     SDA, 0          ; ACK of the address; SCL stays low while the first byte is loaded
+        OUT     SDA, 0, ACKO    ; ACK of the address; SCL stays low while the first byte is loaded
         LDI     r1, PTR
         LDX     r2, [r1]
         LDI     r1, MEM

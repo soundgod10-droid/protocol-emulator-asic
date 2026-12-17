@@ -65,9 +65,11 @@ jobs:
           echo "TEST_RUN=$TEST_RUN" >> $GITHUB_ENV
           GL="$GL_IN"
           if [ -z "$GL" ]; then
-            for line in $(gh run list -R "$REPO" -w gds.yaml -b cmos5l -s success -L 20 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
-              id=${line%%:*}; sha=${line##*:}
-              if git cat-file -e "$sha^{commit}" 2>/dev/null && git diff --quiet "$sha" HEAD -- src; then GL="$id"; break; fi
+            for b in "$BRANCH" cmos5l; do
+              for line in $(gh run list -R "$REPO" -w gds.yaml -b "$b" -s success -L 20 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
+                id=${line%%:*}; sha=${line##*:}
+                if git cat-file -e "$sha^{commit}" 2>/dev/null && git diff --quiet "$sha" HEAD -- src; then GL="$id"; break 2; fi
+              done
             done
             n=0
             for line in $(gh run list -R "$REPO" -w gl_fw.yaml -s success -L 30 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do

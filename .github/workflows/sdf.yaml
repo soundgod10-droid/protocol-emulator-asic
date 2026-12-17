@@ -262,9 +262,9 @@ jobs:
               echo "::warning title=failed tests ${{ matrix.corner }} ${{ matrix.part }}::$failed"
               # The bench's own report of the failure (the host log, the device's line edges and the RTL state that
               # test_usb_dev.dump() and the other benches write before the assertion), so that a corner failure can be
-              # read without the log artifact. The last 60 such lines, 3,500 characters at most.
-              ctx=$(grep -E "host log|device edges|RTL state|events|FAIL|assert" sdf_run.log | tail -n 60 | cut -c 1-200 \
-                    | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g' | cut -c 1-3500)
+              # read without the log artifact. The last 40 such lines, 500 characters each, the last 3,400 characters.
+              ctx=$(grep -E "host log|device edges|RTL state|thread 0|helper|waveform marks|events|Error|FAIL|assert" sdf_run.log \
+                    | tail -n 40 | cut -c 1-500 | tail -c 3400 | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
               if [ -n "$ctx" ]; then echo "::warning title=log of the failed tests ${{ matrix.corner }} ${{ matrix.part }}::$ctx"; fi
             fi
           fi

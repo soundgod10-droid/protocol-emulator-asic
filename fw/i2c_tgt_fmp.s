@@ -116,7 +116,7 @@ startc: MOV     r3, r2          ; new SEQ reference
         ORI     r0, 1
 rbit:   SHL     r0, 1           ; C = the mark: the next rise is the 8th bit (known before its WAIT, see last8)
         BCS     last8
-        WAIT    SCL, RISE, r2   ; bits 1 to 7: 11 instructions between two WAITs (period >= 53 cycles)
+rbitw:  WAIT    SCL, RISE, r2   ; bits 1 to 7: 11 instructions between two WAITs; the ACK path enters here
         IOR     r2, PINS        ; SDA and SEQ, 5 to 8 cycles after the filtered rise
         XOR     r3, r2
         ANDI    r3, SEQ

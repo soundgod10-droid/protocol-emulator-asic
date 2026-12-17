@@ -427,7 +427,7 @@ async def test_i2c_tgt_fmp_waits(dut):
     issue against the edge; the stage note compares it with the slot counts."""
     log = dut._log
     lines = []
-    for t_low, t_high in ((30, 30), (26, 34), (25, 35), (28, 28), (27, 27), (49, 11), (48, 12)):
+    for t_low, t_high in ((30, 30), (44, 16), (28, 28), (27, 33), (26, 34), (27, 26), (26, 26), (47, 13), (48, 12)):
         for phase in range(4):
             ls, f = wait_margins(t_low, t_high, 0, phase)
             lines += ls + [f"tLOW {t_low} tHIGH {t_high} SDA change 0 phase {phase}: fault {f}"]

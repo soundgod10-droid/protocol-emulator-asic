@@ -162,10 +162,12 @@ async def test_rt1_gds_gap(dut):
 @cocotb.test(skip=IN_CI)
 async def test_rt1_unreach_local(dut):
     """Local run of the derived-exclusion flow of the coverage workflow (formal/unreach/instrument.py, run.py --prune,
-    consts.py) on a hand-made holes list of five helper points and one point of another file, with the teeth: a check
-    of the scripts on this workstation before CI runs them. Expected: the two FULL-only points of the usb copy are
-    proved (elaboration removes them), the two evmask writes are reached in the triage and dropped, the rx_st default
-    item is dropped in a prove round or proved, the other-file row is filtered, both teeth FAIL."""
+    consts.py) on a hand-made holes list of five helper points, one point in the clocked block of pe_slu_loop.v (loop
+    copy) and one point of another file, with the teeth: a check of the scripts on this workstation before CI runs
+    them. Expected: the two FULL-only points of the usb copy are proved (elaboration removes them), the two evmask
+    writes are reached in the triage and dropped, the rx_st default item is dropped in a prove round or proved, the
+    loop point is instrumented in both loop jobs (reached, proved or dropped: no error), the other-file row is
+    filtered, both teeth FAIL."""
     import csv
     import shutil
     import sys

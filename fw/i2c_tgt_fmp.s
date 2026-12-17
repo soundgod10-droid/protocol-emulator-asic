@@ -163,9 +163,15 @@ nomatch: TNOW   8
 restart: TNOW   8
         OUT     SCL, 1          ; release SCL; idle sees the SEQ toggle at the first clock pulse after the START
         JMP     idle
-startc2: TNOW   8
-        OUT     SCL, 1          ; release the hold: the address byte goes on from its bit 1 (r2 = the pins at that rise)
-        JMP     startc
+startc2: MOV    r3, r2          ; new SEQ reference: the held rise was bit 1 of an address byte (r2 = the pins at that rise)
+        LDI     r0, MARK + MARK ; the mark after the first shift, state 0: address byte
+        ANDI    r2, 0x80
+        BEQ     startc3
+        ORI     r0, 1
+startc3: SHL    r0, 1           ; the second shift: bit 2 comes next
+        TNOW    8
+        OUT     SCL, 1          ; release the hold: the clock pulse of bit 2 follows
+        JMP     rbitw           ; the WAIT for its rise is issued 8 cycles after the OUT, before the rise edge (16)
 data:   IOR     r2, PINS        ; a START after 7 bits: no memory write, no ACK
         XOR     r2, r3
         ANDI    r2, SEQ

@@ -160,6 +160,7 @@ class Glue:
     def __init__(self, bus):
         self.bus = bus
         self.t0 = get_sim_time("ps")
+        self.on_error = None              # coroutine function run before an exception of a session leaves run()
 
     def now(self):
         return get_sim_time("ps") - self.t0
@@ -171,12 +172,18 @@ class Glue:
 
     async def run(self, gen):
         result = None
-        while True:
-            try:
-                act = gen.send(result)
-            except StopIteration as stop:
-                return stop.value
-            result = await self.act(act)
+        try:
+            while True:
+                try:
+                    act = gen.send(result)
+                except StopIteration as stop:
+                    return stop.value
+                result = await self.act(act)
+        except Exception:
+            # the host model's check failed (e.g. no ACK to a SETUP): the diagnosis goes to the log first
+            if self.on_error is not None:
+                await self.on_error()
+            raise
 
     async def act(self, a):
         if isinstance(a, H.Drive):

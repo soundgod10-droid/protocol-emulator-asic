@@ -124,12 +124,7 @@ class FmpController(tg.I2cController):
                 self.done = True
         return 0, (scl << P_SCL) | (sda << P_SDA)
 
-    def _clock(self, sda_out, target_drives):
-        yield from self._wait(self.hd)
-        self.sda_o = sda_out
-        yield from self._wait(self.t_low - self.hd)
-        fall = self.t_fall
-        yield from self._release_scl()
+    def _judge(self, fall, stretched, target_drives):
         # Table 11 note [3] is a condition on the device: a target that stretched the LOW period (its own SCL
         # pull-down between this fall and the rise) must have its data valid tr(max) + tSU;DAT before it releases
         # SCL; a target that did not stretch must have it valid within tVD;DAT of the fall. The bus view (the rise

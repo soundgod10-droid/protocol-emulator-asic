@@ -340,7 +340,7 @@ async def test_i2c_tgt_fmp_sweep(dut):
 
 @cocotb.test(skip=GL)
 async def test_i2c_tgt_fmp_controls(dut):
-    """Negative controls at tLOW 30, tHIGH 30: (c) TXD 21 breaks tVD;DAT, (d) TSU 8 breaks tr + tSU;DAT before the
+    """Negative controls at tLOW 30, tHIGH 30: (c) TXD 21 breaks tVD;DAT, (d) ACKO 7 breaks tr + tSU;DAT before the
     stretched release, (e) another address; and (g) a START after 1 to 7 bits of a data byte and of an address
     byte at 4 phases: the byte is dropped, the map word is unchanged, the next transaction is served."""
     log = dut._log

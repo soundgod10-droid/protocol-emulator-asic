@@ -244,7 +244,7 @@ txack:  WAIT    SCL, RISE, r2   ; the controller's ACK or NACK
         ANDI    r2, 0x80
         BNE     nack
         TNOW    8
-        OUT     SDA, r0<<       ; bit 1 of the next byte, inside the held low period
+        OUT     SDA, r0<<, ACKO ; bit 1 of the next byte, inside the held low period
         TADD    TSU
         OUT     SCL, 1          ; release SCL TSU cycles after the data (note [3]): the clock pulse of bit 1
         LDI     r1, 7           ; bits 2 to 8 follow the falls

@@ -362,10 +362,29 @@ def trace_lines(t_low, t_high, hd, phase, before=700, after=60):
     every change in a window before the first controller error of one model run; for the diagnosis of a fault."""
     m, ctl = run(t_low, t_high, hd, phase)
     f = fault(m, ctl)
-    if not f or "cycle " not in f:
-        return [f"no controller error ({f})"]
-    at = int(f.split("cycle ")[1].split(":")[0])
-    lo, hi = max(0, at - before), at + after
+    if not f:
+        return ["no fault"]
+    names_only = False
+    if "cycle " in f:
+        at = int(f.split("cycle ")[1].split(":")[0])
+        lo, hi = max(0, at - before), at + after
+    else:  # a results mismatch: the window around the first wrong result, labels without offsets
+        want = tg.expected()
+        k = next((i for i, (a, b) in enumerate(zip(ctl.results, want)) if a != b), min(len(ctl.results), len(want)))
+        prog = program()
+        m = pe_model.PeModel(prog.words, start_pc=start_pc(prog), run=RUN, owner=OWNER, open_drain=OD)
+        ctl = FmpController(F_MHZ, "Fm+", t_low / F_MHZ, t_high / F_MHZ, hd=hd, start=START + phase, script=list(tg.SCRIPT))
+        bench = ff.Bench(m, inputs=ctl)
+        when = []  # cycle at which each result was recorded
+        while not ctl.done and m.cycle < 2_000_000:
+            bench.run(1)
+            while len(when) < len(ctl.results):
+                when.append(m.cycle)
+        lo = when[k - 1] - 100 if k >= 1 else START
+        hi = (when[k + 1] if k + 1 < len(when) else when[-1]) + 100
+        names_only = True
+        f = f"result {k} is {ctl.results[k] if k < len(ctl.results) else None}, expected {want[k]} (recorded at cycle " \
+            f"{when[k] if k < len(when) else None}); {f[:100]}"
     prog = program()
     m = pe_model.PeModel(prog.words, start_pc=start_pc(prog), run=RUN, owner=OWNER, open_drain=OD)
     ctl = FmpController(F_MHZ, "Fm+", t_low / F_MHZ, t_high / F_MHZ, hd=hd, start=START + phase, script=list(tg.SCRIPT))

@@ -373,6 +373,76 @@ async def test_i2c_tgt_fmp_controls(dut):
                  f"transaction served at both corners, 4 phases")
 
 
+def wait_margins(t_low, t_high, hd, phase, threads=(0, 1, 2)):
+    """One model run; for each WAIT instruction of the given threads (opcode 0xD, docs/isa.md 11.2): how many times
+    it completed on an edge, and the smallest and largest margin = edge cycle - the cycle of the WAIT's first slot
+    (docs/isa.md 6.3: only edges at cycles after that slot count, so the margin must be 1 or more); completions
+    with no edge in range (a timeout, rd unchanged) are counted apart. Returns (lines, first fault)."""
+    prog = program()
+    m = pe_model.PeModel(prog.words, start_pc=start_pc(prog), run=RUN, owner=OWNER, open_drain=OD)
+    ctl = FmpController(F_MHZ, "Fm+x", t_low / F_MHZ, t_high / F_MHZ, hd=hd, start=START + phase, script=list(tg.SCRIPT))
+    bench = ff.Bench(m, inputs=ctl)
+    labels = sorted((a[0], name) for name, a in prog.symbols.items())
+
+    def label(pc):
+        name, base = "?", 0
+        for a, n in labels:
+            if a <= pc:
+                name, base = n, a
+        return f"{name}+{pc - base}"
+
+    pending = {}  # thread -> cycle of the first slot of the WAIT it is in
+    stats = {}  # (thread, pc) -> [edges, smallest margin, largest margin, completions with no edge in range]
+    while not ctl.done and m.cycle < 2_000_000:
+        c = m.cycle
+        n = c % 4
+        th = m.threads[n] if n in threads else None
+        pc0 = th.pc if th is not None else None
+        bench.run(1)
+        if th is None or prog.words[pc0] >> 12 != 0xD:
+            continue
+        if th.pc == pc0:  # still in the WAIT
+            pending.setdefault(n, c)
+            continue
+        c0 = pending.pop(n, c)
+        e = th.r[(prog.words[pc0] >> 6) & 3]
+        margin = (e - c0) & 0xFFFF
+        margin = margin - 0x10000 if margin >= 0x8000 else margin
+        st = stats.setdefault((n, pc0), [0, None, None, 0])
+        if -1000 < margin < 30000:
+            st[0] += 1
+            st[1] = margin if st[1] is None else min(st[1], margin)
+            st[2] = margin if st[2] is None else max(st[2], margin)
+        else:
+            st[3] += 1
+    bench.run(1000)
+    lines = []
+    for (n, pc), (k, lo, hi, no) in sorted(stats.items()):
+        lines.append(f"tLOW {t_low} tHIGH {t_high} SDA change {hd} phase {phase}: thread {n} {label(pc)}: {k} edges, "
+                     f"margin {lo} to {hi} cycles" + (f", {no} completions with no edge" if no else ""))
+    return lines, fault(m, ctl)
+
+
+@cocotb.test(skip=GL)
+async def test_i2c_tgt_fmp_waits(dut):
+    """WAIT margins (edge cycle - first slot of the WAIT) of every WAIT of the three threads at the Fm+ corner, at the
+    measured limits of the sweep and one step below them, 4 phases each; to build/i2c_tgt_fmp_waits.txt. A
+    measurement, not a check: it passes whenever it runs. The smallest margin of each WAIT is the slack of its
+    issue against the edge; the stage note compares it with the slot counts."""
+    log = dut._log
+    lines = []
+    for t_low, t_high in ((30, 30), (26, 34), (25, 35), (28, 28), (27, 27), (49, 11), (48, 12)):
+        for phase in range(4):
+            ls, f = wait_margins(t_low, t_high, 0, phase)
+            lines += ls + [f"tLOW {t_low} tHIGH {t_high} SDA change 0 phase {phase}: fault {f}"]
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    with open(os.path.join(ROOT, "build", "i2c_tgt_fmp_waits.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    for line in lines:
+        if "phase 0" in line:
+            log.info(line)
+
+
 def trace_lines(t_low, t_high, hd, phase, before=700, after=60):
     """Bus levels, target outputs, the START flag pin and the PCs of both threads (with the label of the program) at
     every change in a window before the first controller error of one model run; for the diagnosis of a fault."""

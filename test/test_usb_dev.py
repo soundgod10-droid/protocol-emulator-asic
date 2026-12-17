@@ -416,6 +416,7 @@ async def test_usb_dev_hid(dut):
     host, bus, _, _ = await usb_chip(dut)
     glue = Glue(bus)
     s = H.UsbHostSession()
+    glue.on_error = lambda: dump(dut, s, bus, glue, bus.prog)
     r = {}
 
     def part1():

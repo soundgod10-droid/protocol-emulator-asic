@@ -293,7 +293,7 @@ async def test_i2c_tgt_fmp_model(dut):
         lines.append(f"outside fSCL: tLOW {t_low} tHIGH {t_high} (period {t_low + t_high} = "
                      f"{F_MHZ * 1e3 / (t_low + t_high):.0f} kHz): {'correct' if f is None else f}")
     for t_low, t_high in HOLES:
-        f = all_cases(t_low, t_high, hds=(7,))
+        f = all_cases(t_low, t_high, hds=(7, None))
         lines.append(f"hole check tLOW {t_low} tHIGH {t_high} (period {t_low + t_high}): {'correct' if f is None else f}")
         assert f is None, f
     # Control (f): the shipped Fast-mode target at the Fast-mode Plus corners (its own controller model and checks).

@@ -198,7 +198,7 @@ Measured in the whole chip (test/test_rt1_can_g1_chip.py: the host port loads th
 | test_rt1_can_g1_chip_bad_crc (control) | a node frame with a corrupted CRC: every report has CRCA_OK 0, no ACK, the node repeats |
 | test_rt1_can_g1_chip_rate (control) | the node at 800 kbit/s: no report with the CRC correct, no ACK |
 | test_rt1_can_g1_chip_loop | pin loop (TXA pin to RXD pin) swept on one running chip: 2, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45 cycles (33 to 750 ns) pass with the node at +0.5 %; 49 cycles (817 ns) fail: the chip's ACK, armed 68 cycles after its own end-of-frame flag (which comes one pin loop after the bus), reaches the node after the node's decision point, so the node sees no ACK |
-| gate level | the four tests of the first rows on the layout netlist of gds 47537103553 (gl_fw run 47566299838): pass |
+| gate level and SDF | the four tests of the first rows on the layout netlist of gds 47537103553: pass with the functional cell models (gl_fw run 47566299838) and with the cell and SRAM macro delays of the slow, typical and fast corners (SDF run 47566306374, part can_g1; no wire or pad delays) |
 
 Conditions at the pins (electrical values from pad SPICE with the IHP pad models at the slow, typical and fast corners, and a transceiver data sheet; no silicon):
 

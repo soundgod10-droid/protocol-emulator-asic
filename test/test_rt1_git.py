@@ -173,16 +173,20 @@ async def test_rt1_unreach_local(dut):
     build = "formal/unreach/build_local"
     shutil.rmtree(os.path.join(REPO, build), ignore_errors=True)
     os.makedirs(os.path.join(REPO, build))
-    src = open(os.path.join(REPO, "src", "pe_slu.v"), encoding="utf-8").read().splitlines()
+    srcs = {f: open(os.path.join(REPO, "src", f), encoding="utf-8").read().splitlines()
+            for f in ("pe_slu.v", "pe_slu_loop.v")}
 
-    def point(copy, text, kind, comment, token):
+    def point(copy, text, kind, comment, token, f="pe_slu.v"):
+        src = srcs[f]
         hits = [k + 1 for k, t in enumerate(src) if t.strip() == text]
         assert len(hits) == 1, (text, hits)
         line = hits[0]
         col = src[line - 1].index(token) + 1
-        return [f"{copy}:pe_slu.v:{line}:{col}:{kind}:{comment}", copy, "pe_slu.v", line, col, kind, comment, text]
+        return [f"{copy}:{f}:{line}:{col}:{kind}:{comment}", copy, f, line, col, kind, comment, text]
 
     rows = [point("usb", "if (!jabber) begin", "branch", "if", "if"),
+            # a point in the clocked block of pe_slu_loop.v (the prescaler branch), loop copy: both loop jobs
+            point("loop", "end else if (!step) begin", "branch", "if", "if", f="pe_slu_loop.v"),
             point("usb", "if (p_we && p_addr == 4'd3) evmask <= p_wdata;", "branch", "if", "if"),
             point("usb", "if (FULL && jabber) tx_st <= T_IDLE;", "branch", "if", "if"),
             point("eth", "if (p_we && p_addr == 4'd3) evmask <= p_wdata;", "branch", "if", "if"),

@@ -359,7 +359,10 @@ async def test_i2c_tgt_fmp_controls(dut):
     # (c) TXD 21: the data bit reaches the pin 29 cycles after the pin fall, later than tVD;DAT (27) and still inside
     # the controller's tLOW (30). TXD 24 (pin fall + 32) was tried first: it lands in the HIGH period, and the check
     # "SDA changed while SCL was high" fires before the tVD check can (the stage note, 3.6).
-    for equ, want in ((dict(TXD=21), "tVD max"), (dict(TSU=4), "before its stretched SCL release"), (dict(ADDR=0x51), "results")):
+    # (d) TSU 8: the smallest value the lead rule allows (the TADD executes 8 cycles after the TNOW, the OUT 12; its event
+    # at 8 + TSU needs a lead of 4), so the data is valid 8 cycles before the release against the 11 required. TSU 4
+    # was tried first: the OUT is late and the thread's LATE status is the first fault (the stage note, 3.6).
+    for equ, want in ((dict(TXD=21), "tVD max"), (dict(TSU=8), "before its stretched SCL release"), (dict(ADDR=0x51), "results")):
         prog = program(**equ)
         m, ctl = run(30, 30, 7, 0, prog=prog)
         f = fault(m, ctl)

@@ -268,7 +268,8 @@ async def test_i2c_tgt_fmp_words(dut):
     prog = program()
     old = tg.assemble().size
     dut._log.info(f"fw/i2c_tgt_fmp.s: {prog.size} words (thread 0 at {prog.symbols['start'][0]}, thread 1 at "
-                  f"{prog.symbols['det'][0]}); fw/i2c_tgt.s: {old} words; memory {pe_model.PROG_WORDS}")
+                  f"{prog.symbols['det'][0]}, thread 2 at {prog.symbols['rec'][0]}); fw/i2c_tgt.s: {old} words; "
+                  f"memory {pe_model.PROG_WORDS}")
     assert prog.size <= pe_model.PROG_WORDS
 
 

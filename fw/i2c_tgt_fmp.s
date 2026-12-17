@@ -88,25 +88,31 @@ startc: MOV     r3, r2          ; new SEQ reference
         ANDI    r2, 0x80
         BEQ     rbit
         ORI     r0, 1
-rbit:   WAIT    SCL, RISE, r2   ; next bit: 11 instructions follow before the next WAIT (period >= 53 cycles)
+rbit:   SHL     r0, 1           ; C = the mark: the next rise is the 8th bit (known before its WAIT, see last8)
+        BCS     last8
+        WAIT    SCL, RISE, r2   ; bits 1 to 7: 11 instructions between two WAITs (period >= 53 cycles)
         IOR     r2, PINS        ; SDA and SEQ, 5 to 8 cycles after the filtered rise
         XOR     r3, r2
         ANDI    r3, SEQ
         BNE     startc          ; a START since the last rise: drop the byte
         MOV     r3, r2
-        SHL     r0, 1           ; C = the mark: this is the 8th bit
-        BCS     last
         ANDI    r2, 0x80
         BEQ     rbit
         ORI     r0, 1
         JMP     rbit
-last:   ANDI    r2, 0x80
+last8:  WAIT    SCL, RISE, r2   ; the 8th bit
+        IOR     r2, PINS        ; SDA and SEQ, 5 to 8 cycles after the filtered rise
+        WAIT    SCL, FALL, r1, CT ; issued 9 to 12 cycles after the filtered rise, before the fall (17 at tHIGH 16)
+        TADD    HOLD            ; T = the filtered fall, 7 cycles after the pin fall
+        OUT     SCL, 0          ; hold SCL low: the pin 24 cycles after the pin fall, before tLOW (30) ends
+        XOR     r3, r2
+        ANDI    r3, SEQ
+        BNE     startc2         ; a START since the last rise: this rise was bit 1 of an address byte
+        MOV     r3, r2
+        ANDI    r2, 0x80
         BEQ     bend
         ORI     r0, 1
-bend:   WAIT    SCL, FALL, r2, CT ; T = the filtered fall, 7 cycles after the pin fall
-        TADD    HOLD
-        OUT     SCL, 0          ; hold SCL low: the pin 24 cycles after the pin fall, before tLOW (30) ends
-        MOV     r1, r0
+bend:   MOV     r1, r0
         SHR     r1, 8           ; state
         BNE     data
         MOV     r1, r0          ; address byte

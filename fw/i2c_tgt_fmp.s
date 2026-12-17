@@ -29,9 +29,12 @@
 ;   progress is dropped and this rise is bit 1 of the address byte. The byte register r0 carries a mark bit (bit
 ;   8 at the byte start; the shift before the 8th bit's WAIT moves it into C) and the byte state above it (0
 ;   address byte, 1 pointer byte, 2 data byte; bits 8 to 10 when the byte is complete), so the bit loop needs no
-;   counter, no memory word and no fourth register: 11 instructions between two WAITs, which the barrel (one slot
-;   every 4 cycles) and the WAIT rule (the next WAIT before the next edge, isa 6.3) allow for an SCL period of
-;   4 x 11 + 9 = 53 cycles or more; Fast-mode Plus is 60.
+;   counter, no memory word and no fourth register: 11 instructions between two WAITs. The limits are measured, not
+;   counted (test/test_i2c_tgt_fmp.py sweeps at 60 MHz): the smallest SCL period with tLOW = tHIGH is 53 cycles
+;   (1,132 kHz; the first byte after a START issues its bit-2 WAIT 12 instructions after the idle WAIT completed),
+;   the smallest tLOW at a period of 60 is 27 (a read data bit at pin fall + 24 plus tSU;DAT = 3) and the smallest
+;   tHIGH is 13 (the byte-end WAIT for the fall, issued 9 to 12 cycles after the rise edge); Fast-mode Plus asks
+;   for 60, 30 and 16.
 ;   Byte end: the thread knows before the 8th bit's rise that it is the 8th (the mark is in C), reads the bit 5 to
 ;   8 cycles after the filtered rise and issues the WAIT for the SCL fall at once, 9 to 12 cycles after the rise:
 ;   before the fall, which comes 17 cycles after the filtered rise at tHIGH 0.26 us (16 cycles). (The first

@@ -189,7 +189,7 @@ wr:     LDI     r1, PTR
         STX     r2, [r1]        ; pointer + 1 (it wraps at 256)
         LDI     r0, SDAT
 ackd:   TNOW    8
-        OUT     SDA, 0          ; ACK
+        OUT     SDA, 0, ACKO    ; ACK
 ack:    TADD    TSU
         OUT     SCL, 1          ; release SCL TSU cycles after the ACK: the ACK clock pulse
         WAIT    SCL, FALL, r2, CT

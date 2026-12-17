@@ -15,14 +15,19 @@
 ;   5 to 8 cycles after the filtered edge: SDA as it was 5 to 8 cycles after the pin rise, inside tHIGH (0.26 us =
 ;   16 cycles). A SEQ level that differs from the one read at the last rise means a START since then: the byte in
 ;   progress is dropped and this rise is bit 1 of the address byte. The byte register r0 carries a mark bit (bit
-;   8 at the byte start; the 8th shift moves it into C) and the byte state above it (0 address byte, 1 pointer
-;   byte, 2 data byte; bits 8 to 10 when the byte is complete), so the bit loop needs no counter, no memory word
-;   and no fourth register: 11 instructions between two WAITs, which the barrel (one slot every 4 cycles) and the
-;   WAIT rule (the next WAIT before the next edge, isa 6.3) allow for an SCL period of 4 x 11 + 9 = 53 cycles or
-;   more; Fast-mode Plus is 60.
-;   Byte end: the thread waits for the SCL fall and holds SCL low (event HOLD = 16 cycles after the filtered fall:
-;   the pin 24 cycles after the pin fall, before the controller can release SCL at tLOW 0.5 us = 30 cycles; the
-;   WAIT completion and the TADD before the OUT allow nothing earlier with a lead of 4). While it holds SCL it
+;   8 at the byte start; the shift before the 8th bit's WAIT moves it into C) and the byte state above it (0
+;   address byte, 1 pointer byte, 2 data byte; bits 8 to 10 when the byte is complete), so the bit loop needs no
+;   counter, no memory word and no fourth register: 11 instructions between two WAITs, which the barrel (one slot
+;   every 4 cycles) and the WAIT rule (the next WAIT before the next edge, isa 6.3) allow for an SCL period of
+;   4 x 11 + 9 = 53 cycles or more; Fast-mode Plus is 60.
+;   Byte end: the thread knows before the 8th bit's rise that it is the 8th (the mark is in C), reads the bit 5 to
+;   8 cycles after the filtered rise and issues the WAIT for the SCL fall at once, 9 to 12 cycles after the rise:
+;   before the fall, which comes 17 cycles after the filtered rise at tHIGH 0.26 us (16 cycles). (The first
+;   version did the bit's work first and issued that WAIT 41 to 48 cycles after the rise: at tHIGH 30 it missed
+;   the fall and took the next one, so its byte boundary slipped one clock pulse per byte; test_i2c_tgt_fmp_trace
+;   shows it.) Then it holds SCL low (event HOLD = 16 cycles after the filtered fall: the pin 24 cycles after the
+;   pin fall, before the controller can release SCL at tLOW 0.5 us = 30 cycles; the WAIT completion and the TADD
+;   before the OUT allow nothing earlier with a lead of 4). While it holds SCL it
 ;   reads SEQ once more (a START after 7 bits makes this "byte" the START pulse itself: SCL is released with no
 ;   ACK and no memory write), decides on the ACK, writes the byte, puts the ACK on SDA and releases SCL TSU cycles
 ;   after the SDA event (Table 11 note [3]: a device that stretches must have its data valid by the set-up time

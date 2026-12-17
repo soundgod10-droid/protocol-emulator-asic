@@ -60,7 +60,10 @@
 ;   fw/i2c_tgt.s reads SCL and SDA every 20 cycles while SCL is high to find a START or STOP. At Fast-mode Plus a
 ;   START shows (SCL high, SDA low) for tHD;STA = 16 cycles on the bus and falls between two reads at some
 ;   phases. A WAIT names one pin, so one thread cannot wait for an SDA edge and for the SCL edges at the same
-;   time: the START detector is a second thread, and its result reaches the bit thread through a pin.
+;   time: the START detector is a second thread, and its result reaches the bit thread through a pin. The SCL level
+;   before an SDA fall is a third thread's record of the SCL rise times in a data word: no thread can read a pin at
+;   the cycle of an edge on another pin. (A WAIT that also kept the other input pins at the edge cycle would make
+;   this a two-thread target.)
 ;   test/test_i2c_tgt_fmp.py measures the limits against a controller model written from UM10204 Rev. 7.0.
 ;
 ; Host words: none. The host loads the program, gives SCL and SDA (open drain) to thread 0 and SEQ (push-pull) to

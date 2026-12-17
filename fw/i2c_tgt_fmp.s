@@ -195,7 +195,7 @@ ack:    TADD    TSU
         WAIT    SCL, FALL, r2, CT
         TADD    HOLD
         OUT     SDA, 1          ; release SDA after the ACK clock pulse: the pin 24 cycles after the pin fall
-        JMP     rbit
+        JMP     rbitw           ; r0 is pre-shifted: the WAIT for bit 1 is issued 16 cycles after the fall completed
 rd:     TNOW    8
         OUT     SDA, 0, ACKO    ; ACK of the address; SCL stays low while the first byte is loaded
         LDI     r1, PTR

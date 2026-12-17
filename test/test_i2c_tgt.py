@@ -91,6 +91,7 @@ class I2cController:
         self.c = 0
         self.results, self.errors, self.stretch = [], [], []
         self.changes = [(0, (1, 1))]
+        self.busy = False  # inside a transfer (after a START, before the STOP)
         self.done = False
         self.gen = self._run(list(script), start)
 

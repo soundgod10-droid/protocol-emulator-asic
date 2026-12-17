@@ -356,7 +356,7 @@ async def test_i2c_tgt_fmp_controls(dut):
     stretched release, (e) another address; and (g) a START after 1 to 7 bits of a data byte and of an address
     byte at 4 phases: the byte is dropped, the map word is unchanged, the next transaction is served."""
     log = dut._log
-    for equ, want in ((dict(TXD=24), "tVD max"), (dict(TSU=4), "before the stretched SCL rise"), (dict(ADDR=0x51), "results")):
+    for equ, want in ((dict(TXD=24), "tVD max"), (dict(TSU=4), "before its stretched SCL release"), (dict(ADDR=0x51), "results")):
         prog = program(**equ)
         m, ctl = run(30, 30, 7, 0, prog=prog)
         f = fault(m, ctl)

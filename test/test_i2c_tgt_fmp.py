@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""I2C target with Fast-mode Plus timing (fw/i2c_tgt_fmp.s, two threads) against the independent I2C controller
+"""I2C target with Fast-mode Plus timing (fw/i2c_tgt_fmp.s, three threads) against the independent I2C controller
 model of test_i2c_tgt.py extended to the Fast-mode Plus column of UM10204 Table 11, in the reference model and on
 the RTL at 60 MHz, with the limits of the program measured by sweeps.
 

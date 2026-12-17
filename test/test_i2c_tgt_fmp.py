@@ -140,6 +140,9 @@ class FmpController(tg.I2cController):
                 if valid - fall > self.cyc(self.lim["vd"]):
                     self.errors.append(f"cycle {self.c}: target data valid {valid - fall} cycles after the SCL fall "
                                        f"(tVD max {self.cyc(self.lim['vd'])})")
+                elif self.t_rise - valid < self.cyc(self.lim["su_dat"]):  # below the standard's tLOW (sweeps) tVD alone
+                    self.errors.append(f"cycle {self.c}: target data valid {self.t_rise - valid} cycles before the "
+                                       f"SCL rise (tSU;DAT min {self.cyc(self.lim['su_dat'])})")  # does not give tSU;DAT
             else:
                 rel = min(c for c, line, level in self.marks if line == "scl" and level == 1 and c > holds[-1])
                 self.su_rel.append(rel - valid)

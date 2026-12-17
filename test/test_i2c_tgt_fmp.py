@@ -200,7 +200,7 @@ def run(t_low, t_high, hd=7, phase=0, script=tg.SCRIPT, mode="Fm+", prog=None):
 
 def fault(m, ctl, want=None):
     """Text of the first fault of a run, or None: thread status, controller finished, bus checks, results."""
-    for n in (0, 1):
+    for n in THREADS:
         th = m.threads[n]
         if th.status or not th.run:
             return f"thread {n} status {th.status} (bit 0 LATE, bit 1 ERR), run {th.run}, {th.stop_reason}"

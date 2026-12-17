@@ -1,4 +1,4 @@
-; fw/i2c_tgt_fmp.s - I2C target with Fast-mode Plus timing (SCL up to 1 MHz at 60 MHz) on two threads: the same
+; fw/i2c_tgt_fmp.s - I2C target with Fast-mode Plus timing (SCL up to 1 MHz at 60 MHz) on three threads: the same
 ; 7-bit address, 256-byte register map, write, random read and current-address read as fw/i2c_tgt.s, with the
 ; START condition taken from an SDA edge instead of a poll loop.
 ;

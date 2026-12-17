@@ -279,11 +279,11 @@ async def test_i2c_tgt_fmp_model(dut):
     log = dut._log
     lines = []
     for t_low, t_high in CORNERS:
-        f = all_cases(t_low, t_high, range(20), (0, 7, t_low - 3), "Fm+")
+        f = all_cases(t_low, t_high, range(20), (0, 7, t_low - 8, None), mode="Fm+")
         assert f is None, f
         m, ctl = run(t_low, t_high, 7, 0)
         lines.append(f"tLOW {t_low} tHIGH {t_high} ({F_MHZ * 1e3 / (t_low + t_high):.0f} kHz): {len(ctl.results)} results "
-                     f"correct at 20 phases x 3 SDA changes, no fault; {times_text(ctl)}")
+                     f"correct at 20 phases x 4 SDA changes (0, 7, tLOW - 8, tLOW - 3), no fault; {times_text(ctl)}")
     for t_low, t_high in MARGIN:
         f = all_cases(t_low, t_high)
         lines.append(f"margin corner tLOW {t_low} tHIGH {t_high} (period {t_low + t_high}): {'correct' if f is None else f}")

@@ -12,8 +12,9 @@ What it does:
   part of a byte and leaves it open for a repeated START (a START inside a byte).
   The whole set: the script of test_i2c_tgt.py (write, random read, current-address read, another address, a write
   with a map wrap and a repeated START) at the two 1,000 kHz corners of Table 11, tLOW 30 and tHIGH 30 cycles, and
-  tLOW 44 and tHIGH 16, at 20 start phases, with the controller's SDA change 0, 7 and tLOW - 3 cycles after the SCL
-  fall; the margin corners; the holes at longer periods and at the Fast-mode and Standard-mode corners.
+  tLOW 44 and tHIGH 16, at 20 start phases, with the controller's SDA change 0, 7, tLOW - 8 and tLOW - 3 cycles after
+  the SCL fall (the last two are 8 and 3 cycles before the SCL rise, the cases the START detector must tell from a
+  START); the margin corners; the holes at longer periods and at the Fast-mode and Standard-mode corners.
   The sweeps (reference model): tHIGH down from 30 at a period of 60 cycles, tLOW down from 44 at a period of 60,
   and the period down from 60 with tLOW = tHIGH, each to the first failure, which is the negative control one step
   below the limit. The table goes to build/i2c_tgt_fmp_sweep.txt and the log.

@@ -205,6 +205,9 @@ def fault(m, ctl, want=None):
         return ctl.errors[0]
     if ctl.results != (tg.expected() if want is None else want):
         return f"results {ctl.results}"
+    nominal = (ctl.t_low, ctl.t_high, ctl.t_low + ctl.t_high)
+    if ctl.bus_times() != nominal:
+        return f"bus times (shortest LOW, HIGH, period) {ctl.bus_times()} differ from the controller's {nominal}"
     return None
 
 

@@ -556,10 +556,20 @@ def main():
             errors.append("pe_slu.v: the falling-edge always block of din_f1 not found once")
             continue
         e.pair(m4[0].start(), m4[0].end(), "always @(posedge clk or negedge rst_n) /* ", " */")
+        check = "always @* %s: assert (!%s_f); " if args.mode == "prove" else "always @* %s: cover (%s_f); "
         if flags["pe_slu_loop.v"]:
-            errors.append("%s: a point in a clocked block of pe_slu_loop.v (flag declarations are made in pe_slu.v)"
-                          % job)
-            continue
+            # A point in the clocked block of pe_slu_loop (the register update of the receive loop): its flag is
+            # declared on the line of that block and checked before the module's endmodule, inside pe_slu_loop.v
+            # (a check in a submodule is counted and proved like one in pe_slu.v; the function-point checks of
+            # pe_slu_loop_step sit there as well).
+            sl = srcs["pe_slu_loop.v"]
+            clocked = [sl.toks[i][3] for i, (_j, _end, c) in sl.blocks.items() if c]
+            if len(clocked) != 1:
+                errors.append("%s: pe_slu_loop.v has %d clocked always blocks (one expected)" % (job, len(clocked)))
+                continue
+            edits["pe_slu_loop.v"].add(clocked[0], "".join("reg %s_f = 1'b0; " % lab for lab in flags["pe_slu_loop.v"]))
+            end_l = [m.start() for m in re.finditer(r"^endmodule", files["pe_slu_loop.v"], re.M)][-1]
+            edits["pe_slu_loop.v"].add(end_l, "".join(check % (lab, lab) for lab in flags["pe_slu_loop.v"]))
         e.add(m2[0].end(), " (* anyseq *) wire din_f1_free;" +
               "".join(" reg %s_f = 1'b0;" % lab for lab in flags["pe_slu.v"]))
         if args.mode == "prove" and sp == 2:

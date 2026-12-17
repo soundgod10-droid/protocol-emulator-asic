@@ -499,6 +499,7 @@ async def test_usb_dev_suspend(dut):
     host, bus, _, _ = await usb_chip(dut)
     glue = Glue(bus)
     s = H.UsbHostSession()
+    glue.on_error = lambda: dump(dut, s, bus, glue, bus.prog)
 
     def part1():
         yield from s.reset(RESET_PS, RECOVERY_PS)

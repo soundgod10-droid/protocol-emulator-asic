@@ -26,8 +26,8 @@ What it does:
   model; the same test runs on the gate-level netlist (gl_fw workflow).
 
 Why:
-  fw/i2c_tgt.s is a Fast-mode target (400 kHz). The Fast-mode Plus target shows what two threads of this processor do
-  at 1 MHz with no change of the chip, with the limits measured instead of counted.
+  fw/i2c_tgt.s is a Fast-mode target (400 kHz). The Fast-mode Plus target shows what three threads of this processor
+  do at 1 MHz with no change of the chip, with the limits measured instead of counted.
 
 Conditions: logic simulation at 60 MHz with ideal pins (no rise and fall times, no bus capacitance); the rise and fall
 times of Table 11 enter as the fall-time hold and the set-up before a stretched release in the controller's checks.

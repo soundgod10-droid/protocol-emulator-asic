@@ -174,10 +174,11 @@ def program(**equ):
 
 
 def start_pc(prog):
-    return (prog.symbols["start"][0], prog.symbols["det"][0], 0, 0)
+    return (prog.symbols["start"][0], prog.symbols["det"][0], prog.symbols["rec"][0], 0)
 
 
-RUN = (True, True, False, False)
+RUN = (True, True, True, False)
+THREADS = (0, 1, 2)
 OWNER = ff.owners({P_SCL: 0, P_SDA: 0, P_SEQ: 1})
 OD = ff.open_drain({P_SCL, P_SDA})
 

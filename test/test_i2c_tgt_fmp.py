@@ -357,6 +357,58 @@ async def test_i2c_tgt_fmp_controls(dut):
                  f"transaction served at both corners, 4 phases")
 
 
+def trace_lines(t_low, t_high, hd, phase, before=700, after=60):
+    """Bus levels, target outputs, the START flag pin and the PCs of both threads (with the label of the program) at
+    every change in a window before the first controller error of one model run; for the diagnosis of a fault."""
+    m, ctl = run(t_low, t_high, hd, phase)
+    f = fault(m, ctl)
+    if not f or "cycle " not in f:
+        return [f"no controller error ({f})"]
+    at = int(f.split("cycle ")[1].split(":")[0])
+    lo, hi = max(0, at - before), at + after
+    prog = program()
+    m = pe_model.PeModel(prog.words, start_pc=start_pc(prog), run=RUN, owner=OWNER, open_drain=OD)
+    ctl = FmpController(F_MHZ, "Fm+", t_low / F_MHZ, t_high / F_MHZ, hd=hd, start=START + phase, script=list(tg.SCRIPT))
+    bench = ff.Bench(m, inputs=ctl)
+    labels = sorted((a[0], name) for name, a in prog.symbols.items())
+
+    def label(pc):
+        name, base = "?", 0
+        for a, n in labels:
+            if a <= pc:
+                name, base = n, a
+        return f"{name}+{pc - base}"
+
+    lines = [f"first fault: {f}", f"window {lo} to {hi}"]
+    last = None
+    while m.cycle < hi and not ctl.done:
+        c = m.cycle
+        bench.run(1)
+        if c < lo:
+            continue
+        th0, th1 = m.threads[0], m.threads[1]
+        seq = (m.pins()[1] >> P_SEQ) & 1
+        state = (ctl.scl, ctl.sda, ctl.tgt_scl, ctl.tgt_sda, seq, th0.pc, th1.pc, len(ctl.errors))
+        if state != last:
+            err = f" | ERROR {ctl.errors[-1]}" if last is not None and len(ctl.errors) != last[7] else ""
+            lines.append(f"{c}: bus SCL {ctl.scl} SDA {ctl.sda} | target SCL {ctl.tgt_scl} SDA {ctl.tgt_sda} | SEQ {seq} "
+                         f"| th0 {label(th0.pc)} T {th0.t} r0 {th0.r[0]:#06x} r2 {th0.r[2]:#06x} | th1 {label(th1.pc)}{err}")
+            last = state
+    return lines
+
+
+@cocotb.test(skip=GL)
+async def test_i2c_tgt_fmp_trace(dut):
+    """Trace of the first failing case of the whole set (tLOW 30, tHIGH 30, SDA change 0, phase 0) to
+    build/i2c_tgt_fmp_trace.txt: the diagnosis of a fault, not a check (it passes whenever it runs)."""
+    lines = trace_lines(30, 30, 0, 0)
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    with open(os.path.join(ROOT, "build", "i2c_tgt_fmp_trace.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    for line in lines[-30:]:
+        dut._log.info(line)
+
+
 @cocotb.test()
 async def test_i2c_tgt_fmp_rtl(dut):
     """fw/i2c_tgt_fmp.s on the chip at 60 MHz against the controller model at both 1,000 kHz corners, 4 phases, SDA

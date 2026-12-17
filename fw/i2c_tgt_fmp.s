@@ -7,10 +7,22 @@
 ;   of thread 1 that thread 0 reads back through port PINS (a uio pin with OE = 1 reads its own value, docs/isa.md
 ;   5.1); thread 1 toggles it at each START condition.
 ;   Thread 1 (label det) waits for each SDA fall and reads SCL in its next slot, 5 to 8 cycles after the filtered
-;   edge (SCL as it was 5 to 8 cycles after the SDA fall at the pin). SCL high: a START condition (SDA fell while
-;   SCL was high, UM10204 3.1.4); SEQ toggles, on the pins 35 to 38 cycles after the SDA fall. SCL low: a data
-;   change after an SCL fall (tHD;DAT 0 or more), nothing. STOP conditions are not reported: a START always
-;   comes before the next clock pulse.
+;   edge (SCL as it was 5 to 8 cycles after the SDA fall at the pin). SCL low: a data change after an SCL fall
+;   (tHD;DAT 0 to tLOW - 9 cycles), nothing. SCL high: a START condition (SDA fell while SCL was high, UM10204
+;   3.1.4), or a data change 3 to 8 cycles before an SCL rise (tSU;DAT is 50 ns = 3 cycles; the target's own 0
+;   bits in a read are 6 cycles before the release at tLOW 30). The two differ in the SCL level before the SDA
+;   fall, which no thread can read after the fall (a thread reads a pin 5 to 8 cycles after its WAIT completed at
+;   the earliest). Thread 2 (label rec) gives it: it waits for each SCL rise and stores the edge cycle in data
+;   word RT, 12 to 15 cycles after the rise edge. Thread 1 reads RT 21 to 24 cycles after the SDA edge (after
+;   that store for a rise 3 to 8 cycles after the SDA fall; isa 3.3 leaves a read 1 to 4 cycles after a store
+;   undefined) and subtracts the SDA edge cycle: 3 to 8 means a data change, nothing; negative means the last
+;   rise was before the fall, SCL high on both sides: a START. SEQ toggles, on the pins 49 to 52 cycles after the
+;   SDA fall; thread 0 reads it at the first SCL rise after the START, 46 cycles or more after the fall (tHD;STA +
+;   tLOW), 12 to 15 cycles after that rise. While SCL does not rise for 4,000 cycles, thread 2 stores a time
+;   20,000 to 24,000 cycles in the past, so the difference of a START on a long idle bus stays negative (no 16-bit
+;   wrap). STOP conditions are not reported: a START always comes before the next clock pulse. (The first version
+;   read SCL after the fall only: it took the target's own 0 bits in a read for STARTs, test_i2c_tgt_fmp_trace
+;   shows it.)
 ;   Thread 0 (label start) takes the bits at the SCL rises. After each rise it reads SDA and SEQ with one IOR PINS,
 ;   5 to 8 cycles after the filtered edge: SDA as it was 5 to 8 cycles after the pin rise, inside tHIGH (0.26 us =
 ;   16 cycles). A SEQ level that differs from the one read at the last rise means a START since then: the byte in

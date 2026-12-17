@@ -583,7 +583,6 @@ def main():
             # sets MID + 1/2 sample, and a correction lowers theta only for an edge after the expected one, by at
             # most eps (hard resync, USB) or eps / 4 (10BASE-Te gears kp 2, 4, 6), which keeps it above MID
             edits["pe_slu_loop.v"].add(ends[-1], "always @* assert ($signed(th) >= -20'sd2048); ")
-        check = "always @* %s: assert (!%s_f); " if args.mode == "prove" else "always @* %s: cover (%s_f); "
         e.add(m3[0], "".join(check % (lab, lab) for lab in flags["pe_slu.v"]) +
               (invariants() if args.mode == "prove" else ""))
         for f in files:

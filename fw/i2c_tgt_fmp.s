@@ -63,6 +63,7 @@
         .equ    ADDR, 0x50      ; 7-bit target address
         .equ    MEM, 512        ; register map: data memory words MEM to MEM + 255
         .equ    PTR, 768        ; data memory word of the pointer
+        .equ    RT, 769         ; data memory word: the cycle of the last SCL rise edge (thread 2 writes, thread 1 reads)
         .equ    HOLD, 16        ; SCL hold or SDA release after the filtered SCL fall (the pin 24 cycles after the pin fall)
         .equ    TXD, 16         ; data bit after the filtered SCL fall in a read (the pin 24 cycles after the pin fall)
         .equ    TSU, 16         ; SDA event to the SCL release while the thread holds SCL low (tr + tSU;DAT = 11)

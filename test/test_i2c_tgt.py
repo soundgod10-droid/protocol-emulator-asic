@@ -147,59 +147,91 @@ class I2cController:
         return False
 
     def _clock(self, sda_out, target_drives):
-        """One clock pulse after the SCL fall: SDA = sda_out (1 = released) hd cycles after the fall, SCL released
-        t_low after the fall, held high t_high from the rise. Returns the SDA level of the HIGH period."""
-        yield from self._wait(self.hd)
-        self.sda_o = sda_out
-        yield from self._wait(self.t_low - self.hd)
-        fall = self.t_fall
-        stretched = yield from self._release_scl()
-        if target_drives:
-            valid = max(self.tgt_sda_t, fall)
-            if not stretched and valid - fall > self.cyc(self.lim["vd"]):
-                self.errors.append(f"cycle {self.c}: target data valid {valid - fall} cycles after the SCL fall "
-                                   f"(tVD max {self.cyc(self.lim['vd'])})")
-            need = self.cyc(self.lim["tr"] + self.lim["su_dat"])
-            if stretched and self.t_rise - valid < need:
-                self.errors.append(f"cycle {self.c}: target data valid {self.t_rise - valid} cycles before the "
-                                   f"stretched SCL rise (tr max + tSU;DAT {need})")
-        levels = set()
-        for _ in range(self.t_high):
-            levels.add(self.sda)
+        """One clock pulse, from the SCL fall, in bus cycles: SDA = sda_out (1 = released) hd cycles after the fall,
+        SCL released t_low cycles after the fall, held high t_high cycles from the rise. Ends in the last HIGH cycle;
+        the next operation makes the next fall. Returns the SDA level of the HIGH period."""
+        fall, stretched = yield from self._low(sda_out)
+        self._judge(fall, stretched, target_drives)
+        return (yield from self._high())
+
+    def _low(self, sda_out):
+        """The SCL fall, SDA = sda_out hd cycles after it, the SCL release t_low cycles after it (bus cycles), then
+        the wait for the rise. An output set in the generator step of cycle c is on the bus in cycle c + 1 (__call__
+        computes the bus before it steps the generator), so each output is set one cycle before its bus time. The
+        first version set each output in the cycle of its bus time, which made every interval one cycle longer than
+        its nominal count (a 62-cycle period at tLOW 30, tHIGH 30). Returns (fall cycle, stretched)."""
+        self.scl_o = 0
+        if self.hd == 0:
+            self.sda_o = sda_out  # SDA changes in the fall cycle (tHD;DAT 0)
+        yield
+        fall = self.c  # SCL low on the bus
+        if self.hd:
+            yield from self._wait(self.hd - 1)
+            self.sda_o = sda_out  # on the bus hd cycles after the fall
+        yield from self._wait(self.t_low - max(self.hd, 1))
+        stretched = yield from self._release_scl()  # set in the last LOW cycle: high on the bus t_low after the fall
+        return fall, stretched
+
+    def _judge(self, fall, stretched, target_drives):
+        """Checks of a bit the target drives (data or ACK): valid within tVD after the fall when it did not stretch
+        the LOW period, tr(max) + tSU;DAT before the rise when it did."""
+        if not target_drives:
+            return
+        valid = max(self.tgt_sda_t, fall)
+        if not stretched and valid - fall > self.cyc(self.lim["vd"]):
+            self.errors.append(f"cycle {self.c}: target data valid {valid - fall} cycles after the SCL fall "
+                               f"(tVD max {self.cyc(self.lim['vd'])})")
+        need = self.cyc(self.lim["tr"] + self.lim["su_dat"])
+        if stretched and self.t_rise - valid < need:
+            self.errors.append(f"cycle {self.c}: target data valid {self.t_rise - valid} cycles before the "
+                               f"stretched SCL rise (tr max + tSU;DAT {need})")
+
+    def _high(self):
+        """The HIGH period: t_high bus cycles from the rise; ends in the last of them. Returns the SDA level."""
+        levels = {self.sda}
+        for _ in range(self.t_high - 1):
             yield
+            levels.add(self.sda)
         if len(levels) > 1:
             self.errors.append(f"cycle {self.c}: SDA changed while SCL was high in a data or ACK bit")
-        value = self.sda
-        self.scl_o = 0
-        yield
-        return value
+        return self.sda
 
     def _start(self):
-        if self.scl_o == 0:  # repeated START (Figure 38: tSU;STA, tHD;STA)
-            yield from self._wait(self.hd)
-            self.sda_o = 1
-            yield from self._wait(self.t_low - self.hd)
-            yield from self._release_scl()
-            yield from self._wait(self.cyc(self.lim["su_sta"]))
+        if self.busy:  # repeated START (Figure 38): SDA released in a LOW period, tSU;STA from the rise, then tHD;STA
+            yield from self._low(1)
+            yield from self._wait(self.cyc(self.lim["su_sta"]) - 1)
             if not self.sda:
                 self.errors.append(f"cycle {self.c}: SDA not high before the repeated START")
         else:
-            while self.c - self.t_stop < self.cyc(self.lim["buf"]):
+            while self.c + 1 - self.t_stop < self.cyc(self.lim["buf"]):  # tBUF: the STOP's SDA rise to this SDA fall
                 yield
         self.sda_o = 0
-        yield from self._wait(self.cyc(self.lim["hd_sta"]))
-        self.scl_o = 0
-        yield
+        yield  # the START: SDA low on the bus while SCL is high
+        self.busy = True
+        yield from self._wait(self.cyc(self.lim["hd_sta"]) - 1)  # the next operation makes the SCL fall tHD;STA later
 
     def _stop(self):
-        yield from self._wait(self.hd)
-        self.sda_o = 0
-        yield from self._wait(self.t_low - self.hd)
-        yield from self._release_scl()
-        yield from self._wait(self.cyc(self.lim["su_sto"]))
+        yield from self._low(0)
+        yield from self._wait(self.cyc(self.lim["su_sto"]) - 1)
         self.sda_o = 1
-        yield
+        yield  # the STOP: SDA high on the bus tSU;STO after the rise
         self.t_stop = self.c
+        self.busy = False
+
+    def bus_times(self):
+        """(shortest LOW period, shortest HIGH period, shortest rise-to-rise period) of SCL on the bus in cycles,
+        from the recorded bus changes: a check of the controller's times taken from the bus, not from its counters
+        (a LOW period the target did not extend is t_low, every HIGH period of a clock pulse is t_high)."""
+        edges, level = [], 1
+        for c, (scl, _) in self.changes:
+            if scl != level:
+                edges.append((c, scl))
+                level = scl
+        lows = [b - a for (a, la), (b, _) in zip(edges, edges[1:]) if la == 0]
+        highs = [b - a for (a, la), (b, _) in zip(edges, edges[1:]) if la == 1]
+        rises = [c for c, lv in edges if lv == 1]
+        periods = [b - a for a, b in zip(rises, rises[1:])]
+        return min(lows), min(highs), min(periods)
 
     def _write(self, byte):
         for i in range(8):

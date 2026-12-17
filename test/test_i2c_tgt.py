@@ -219,18 +219,24 @@ class I2cController:
         self.busy = False
 
     def bus_times(self):
-        """(shortest LOW period, shortest HIGH period, shortest rise-to-rise period) of SCL on the bus in cycles,
-        from the recorded bus changes: a check of the controller's times taken from the bus, not from its counters
-        (a LOW period the target did not extend is t_low, every HIGH period of a clock pulse is t_high)."""
-        edges, level = [], 1
+        """(shortest LOW period, shortest HIGH period of a clock pulse, shortest rise-to-rise period from a clock
+        pulse) of SCL on the bus in cycles, from the recorded bus changes: a check of the controller's times taken
+        from the bus, not from its counters (a LOW period the target did not extend is t_low, every HIGH period of a
+        clock pulse is t_high). HIGH periods in which SDA changed (a START or a STOP; tSU;STA + tHD;STA is 32 cycles
+        in Fast-mode Plus, less than a tHIGH of 36) are left out."""
+        segs, lows = [], []  # segs: (rise cycle, fall cycle, SDA changed while SCL was high)
+        level, t0, moved = 1, 0, True
         for c, (scl, _) in self.changes:
-            if scl != level:
-                edges.append((c, scl))
-                level = scl
-        lows = [b - a for (a, la), (b, _) in zip(edges, edges[1:]) if la == 0]
-        highs = [b - a for (a, la), (b, _) in zip(edges, edges[1:]) if la == 1]
-        rises = [c for c, lv in edges if lv == 1]
-        periods = [b - a for a, b in zip(rises, rises[1:])]
+            if scl == level:
+                moved = True
+                continue
+            if level == 0:
+                lows.append(c - t0)
+            else:
+                segs.append((t0, c, moved))
+            level, t0, moved = scl, c, False
+        highs = [f - r for r, f, mv in segs if not mv]
+        periods = [segs[i + 1][0] - r for i, (r, f, mv) in enumerate(segs[:-1]) if not mv]
         return min(lows), min(highs), min(periods)
 
     def _write(self, byte):

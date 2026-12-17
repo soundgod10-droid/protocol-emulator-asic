@@ -129,20 +129,29 @@ class FmpController(tg.I2cController):
         self.sda_o = sda_out
         yield from self._wait(self.t_low - self.hd)
         fall = self.t_fall
-        stretched = yield from self._release_scl()
+        yield from self._release_scl()
+        # Table 11 note [3] is a condition on the device: a target that stretched the LOW period (its own SCL
+        # pull-down between this fall and the rise) must have its data valid tr(max) + tSU;DAT before it releases
+        # SCL; a target that did not stretch must have it valid within tVD;DAT of the fall. The bus view (the rise
+        # came later than the controller's release, _release_scl) misses a target whose hold ends before the
+        # controller's own tLOW: at tLOW 120 the target's hold from fall + 24 to fall + 71 is a stretch by the
+        # standard and no stretch on the bus, and the tVD;DAT limit was applied to data the target made valid
+        # 16 cycles before its release (the first version of this check failed the hole at tLOW 120 that way).
+        holds = [c for c, line, level in self.marks if line == "scl" and level == 0 and fall <= c <= self.t_rise]
         if target_drives:
             valid = max(self.tgt_sda_t, fall)
-            if not stretched:
+            if not holds:
                 self.vd.append(valid - fall)
                 if valid - fall > self.cyc(self.lim["vd"]):
                     self.errors.append(f"cycle {self.c}: target data valid {valid - fall} cycles after the SCL fall "
                                        f"(tVD max {self.cyc(self.lim['vd'])})")
             else:
-                self.su_rel.append(self.t_rise - valid)
+                rel = min(c for c, line, level in self.marks if line == "scl" and level == 1 and c > holds[-1])
+                self.su_rel.append(rel - valid)
                 need = self.cyc(self.lim["tr"] + self.lim["su_dat"])
-                if self.t_rise - valid < need:
-                    self.errors.append(f"cycle {self.c}: target data valid {self.t_rise - valid} cycles before the "
-                                       f"stretched SCL rise (tr max + tSU;DAT {need})")
+                if rel - valid < need:
+                    self.errors.append(f"cycle {self.c}: target data valid {rel - valid} cycles before its stretched "
+                                       f"SCL release (tr max + tSU;DAT {need})")
         levels = set()
         for _ in range(self.t_high):
             levels.add(self.sda)

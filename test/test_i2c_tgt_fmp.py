@@ -407,11 +407,15 @@ def trace_lines(t_low, t_high, hd, phase, before=700, after=60):
             continue
         th0, th1 = m.threads[0], m.threads[1]
         seq = (m.pins()[1] >> P_SEQ) & 1
-        state = (ctl.scl, ctl.sda, ctl.tgt_scl, ctl.tgt_sda, seq, th0.pc, th1.pc, len(ctl.errors))
+        l0, l1 = label(th0.pc), label(th1.pc)
+        if names_only:
+            l0, l1 = l0.split("+")[0], l1.split("+")[0]
+        state = (ctl.scl, ctl.sda, ctl.tgt_scl, ctl.tgt_sda, seq, l0, l1, len(ctl.errors), len(ctl.results))
         if state != last:
             err = f" | ERROR {ctl.errors[-1]}" if last is not None and len(ctl.errors) != last[7] else ""
+            res = f" | result {len(ctl.results) - 1}: {ctl.results[-1]}" if last is not None and len(ctl.results) != last[8] else ""
             lines.append(f"{c}: bus SCL {ctl.scl} SDA {ctl.sda} | target SCL {ctl.tgt_scl} SDA {ctl.tgt_sda} | SEQ {seq} "
-                         f"| th0 {label(th0.pc)} T {th0.t} r0 {th0.r[0]:#06x} r2 {th0.r[2]:#06x} | th1 {label(th1.pc)}{err}")
+                         f"| th0 {l0} T {th0.t} r0 {th0.r[0]:#06x} r2 {th0.r[2]:#06x} r3 {th0.r[3]:#06x} | th1 {l1}{err}{res}")
             last = state
     return lines
 

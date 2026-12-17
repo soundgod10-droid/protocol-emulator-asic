@@ -258,7 +258,15 @@ jobs:
           # Names and messages of the failed testcases as an annotation, so a failure can be read without the log.
           if [ -f results.xml ]; then
             failed=$(python3 -c "import xml.etree.ElementTree as E; r = E.parse('results.xml').getroot(); print('%0A'.join(t.get('name') + ': ' + (t.find('failure').get('message') or t.find('failure').get('error_msg') or '')[:300].replace('%', '%25').replace('\n', ' ') for t in r.iter('testcase') if t.find('failure') is not None))")
-            if [ -n "$failed" ]; then echo "::warning title=failed tests ${{ matrix.corner }} ${{ matrix.part }}::$failed"; fi
+            if [ -n "$failed" ]; then
+              echo "::warning title=failed tests ${{ matrix.corner }} ${{ matrix.part }}::$failed"
+              # The bench's own report of the failure (the host log, the device's line edges and the RTL state that
+              # test_usb_dev.dump() and the other benches write before the assertion), so that a corner failure can be
+              # read without the log artifact. The last 60 such lines, 3,500 characters at most.
+              ctx=$(grep -E "host log|device edges|RTL state|events|FAIL|assert" sdf_run.log | tail -n 60 | cut -c 1-200 \
+                    | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g' | cut -c 1-3500)
+              if [ -n "$ctx" ]; then echo "::warning title=log of the failed tests ${{ matrix.corner }} ${{ matrix.part }}::$ctx"; fi
+            fi
           fi
           test -f results.xml
           case "${{ matrix.part }}" in

@@ -155,7 +155,7 @@ bend:   MOV     r1, r0
         BNE     rd
         TNOW    8
         OUT     SDA, 0, ACKO    ; ACK
-        LDI     r0, SPTR        ; write: the pointer byte comes next
+        LDI     r0, SPTR + SPTR ; write: the pointer byte comes next (pre-shifted: the ACK path enters the bit loop at rbitw)
         JMP     ack
 nomatch: TNOW   8
         OUT     SCL, 1          ; not this target: no ACK, release SCL

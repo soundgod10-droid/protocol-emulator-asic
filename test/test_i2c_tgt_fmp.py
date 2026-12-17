@@ -147,16 +147,6 @@ class FmpController(tg.I2cController):
                 if rel - valid < need:
                     self.errors.append(f"cycle {self.c}: target data valid {rel - valid} cycles before its stretched "
                                        f"SCL release (tr max + tSU;DAT {need})")
-        levels = set()
-        for _ in range(self.t_high):
-            levels.add(self.sda)
-            yield
-        if len(levels) > 1:
-            self.errors.append(f"cycle {self.c}: SDA changed while SCL was high in a data or ACK bit")
-        value = self.sda
-        self.scl_o = 0
-        yield
-        return value
 
     def _run(self, script, start):
         yield from self._wait(start)

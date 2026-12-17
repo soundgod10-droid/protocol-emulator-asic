@@ -86,6 +86,7 @@
         .equ    HOLD, 16        ; SCL hold or SDA release after the filtered SCL fall (the pin 24 cycles after the pin fall)
         .equ    TXD, 16         ; data bit after the filtered SCL fall in a read (the pin 24 cycles after the pin fall)
         .equ    TSU, 16         ; SDA event to the SCL release while the thread holds SCL low (tr + tSU;DAT = 11)
+        .equ    ACKO, 0         ; offset of the ACK and data events inside a held low period (the test's set-up control raises it)
         .equ    MARK, 0x100     ; byte register at a byte start: bit 8 is the mark that the 8th shift moves into C
         .equ    SPTR, 0x101     ; the same with state 1: pointer byte
         .equ    SDAT, 0x102     ; state 2: data byte

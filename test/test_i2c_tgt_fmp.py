@@ -353,7 +353,7 @@ async def test_i2c_tgt_fmp_controls(dut):
         assert f and want in f, f"control {equ}: expected a fault with '{want}', got {f}"
     for k in range(1, 8):
         for t_low, t_high in CORNERS:
-            f = all_cases(t_low, t_high, range(4), (7,), "Fm+", script_inside(k), expected_inside())
+            f = all_cases(t_low, t_high, range(4), (7, None), script_inside(k), expected_inside(), mode="Fm+")
             assert f is None, f"START after {k} bits: {f}"
         log.info(f"START after {k} bits of a data byte and of an address byte: byte dropped, map unchanged, next "
                  f"transaction served at both corners, 4 phases")

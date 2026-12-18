@@ -167,6 +167,10 @@ jobs:
             p6)      export COCOTB_TEST_FILTER='test_eth_dev_[rtc]'; run make $sdf COCOTB_TEST_MODULES=test_eth_dev ;;
             p7)      export COCOTB_TEST_FILTER=test_eth_dev_link; run make $sdf COCOTB_TEST_MODULES=test_eth_dev ;;
             p8)      export COCOTB_TEST_FILTER=test_eth_dev_nlp_period; run make $sdf COCOTB_TEST_MODULES=test_eth_dev ;;
+            # Firmware written after the layout (the gate-level tests of their modules; the model tests skip at gate level)
+            fw_i2c)  run make $sdf COCOTB_TEST_MODULES=test_i2c_fmp,test_i2c_tgt_fmp,test_i2c_fmp2 ;;
+            fw_spi)  run make $sdf COCOTB_TEST_MODULES=test_spi_tgt2 ;;
+            fw_can)  run make $sdf COCOTB_TEST_MODULES=test_can2 ;;
             macro_control) export COCOTB_TEST_FILTER=test_core_alu_flags; run make $sdf COCOTB_TEST_MODULES=test_core ;;
             nodelay_control) run make COCOTB_TEST_MODULES=test_r3_sdf ;;
             shmoo)

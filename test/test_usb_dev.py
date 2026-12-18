@@ -119,12 +119,18 @@ class Bus:
         return {(1, 0): "K", (0, 1): "J", (0, 0): "SE0", (1, 1): "SE1"}[(v & 1, (v >> 1) & 1)]
 
     async def _watch(self):
-        # With layout delays (SDF job) the two driver outputs VPO and VMO do not change at the same instant, so a
+        # With layout delays (SDF job) the driver outputs VPO, VMO and OE# do not change at the same instant, so a
         # J/K transition passes through SE0 or SE1 for a fraction of a ns. USB 2.0 Table 7-10 allows an SE0 of up to
         # TLST = 210 ns in a low-speed differential transition, and a receiver must not take it as a line state.
         # The bus level follows the pins at once; the device record (what the host model decodes) gets an SE0 or
-        # SE1 that follows J or K only when it lasts TLST, at its own start time. With no delays nothing changes.
-        pend = None                                   # (start ps, level) of an SE0/SE1 after J or K
+        # SE1 that follows J, K or IDLE only when it lasts TLST, at its own start time. IDLE is the bus at J by the
+        # device pull-up, and the start of a packet (OE# falls, VPO and VMO change at the same clock edge) is a
+        # J-to-K transition like the others: in the SDF run 50178719885 of the layout of gds 47537103553 the fast
+        # corner recorded an SE1 in the same 10 ns as the first K of every reply, and the host decoder (SOP = K after
+        # J, not after SE1) took the next J-to-K, two bits later, as the start, so a correct ACK read as a SYNC error
+        # and a reply of 7.66 bit times. A transceiver's driver (edges 75 to 300 ns, Table 7-1) cannot follow an input
+        # state of a fraction of a ns. With no delays nothing changes.
+        pend = None                                   # (start ps, level) of an SE0/SE1 after J, K or IDLE
         while True:
             if pend is None:
                 await ValueChange(self.dut.uio_out)

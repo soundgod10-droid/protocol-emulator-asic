@@ -129,12 +129,12 @@ ok:     OUT     SDA, r0<<       ; next bit (after the ACK bit: SDA released, bit
         TADD    TGO
         OUT     SDA, 0          ; repeated START, tSU;STA after the rise
         JMP     start1
-nbyte:  JAL     r1, bset
-        TNOW    8
-        OUT     SDA, r0<<       ; bit 1 while thread 0 holds SCL low
-        TNOW    20
+nbyte:  TNOW    20
         OUT     G, 1
-        JAL     r1, sig         ; thread 0 clocks the next byte
+        JAL     r1, sig         ; thread 0 clocks the next byte (TSYNC 8 + TLOW after it has seen S)
+        JAL     r1, bset        ; after sig: sig uses r3, bset sets the count mark in r3
+        TNOW    8
+        OUT     SDA, r0<<       ; bit 1 while thread 0 still holds SCL low
         JMP     bit
 stop:   TNOW    8
         OUT     SDA, 0          ; SDA low while SCL is low

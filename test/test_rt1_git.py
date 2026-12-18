@@ -66,6 +66,79 @@ async def test_rt1_equiv_ref(dut):
                   (len(out), out.count("\n"), hashlib.sha256(out.encode("utf-8")).hexdigest()))
 
 
+AUTHOR = ["-c", "user.name=soundgod10-droid", "-c", "user.email=334736888+soundgod10-droid@users.noreply.github.com"]
+
+
+def _write(name, text):
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+@cocotb.test(skip=IN_CI)
+async def test_rt1_apply_rebase(dut):
+    """Fetches origin/cmos5l and rebases rt1-g1 onto it (the integration of the general line unit into cmos5l; the
+    workstation bridge has no fetch or rebase tool). The committer identity is the repository author's, because this
+    workstation has no global git identity. Stops on a dirty working copy or when HEAD is not rt1-g1; on a conflict it
+    records the conflicting files, aborts the rebase and fails, so the branch stays as it was. Writes
+    build/rt1/apply_rebase.txt."""
+    log = []
+    rc, out, err = git("status", "--porcelain", "--untracked-files=no")
+    assert rc == 0 and out.strip() == "", "working copy not clean: " + out
+    rc, head, err = git("rev-parse", "--abbrev-ref", "HEAD")
+    assert head.strip() == "rt1-g1", head
+    rc, out, err = git("fetch", "origin", "cmos5l")
+    log.append("fetch rc %d %s%s" % (rc, out, err))
+    assert rc == 0, err
+    before = {ref: git("rev-parse", ref)[1].strip() for ref in ("origin/cmos5l", "rt1-g1")}
+    base = git("merge-base", "rt1-g1", "origin/cmos5l")[1].strip()
+    n_ours = git("rev-list", "--count", "origin/cmos5l..rt1-g1")[1].strip()
+    n_theirs = git("rev-list", "--count", "rt1-g1..origin/cmos5l")[1].strip()
+    log.append("before: origin/cmos5l %s rt1-g1 %s merge-base %s; %s commits to replay, %s commits on cmos5l since the base"
+               % (before["origin/cmos5l"], before["rt1-g1"], base, n_ours, n_theirs))
+    rc, out, err = git(*AUTHOR, "rebase", "origin/cmos5l", "rt1-g1")
+    log.append("rebase rc %d\n%s%s" % (rc, out[-3000:], err[-3000:]))
+    if rc != 0:
+        conf = git("diff", "--name-only", "--diff-filter=U")[1]
+        log.append("conflicting files:\n" + conf + "status:\n" + git("status", "--porcelain")[1])
+        rc2, out2, err2 = git("rebase", "--abort")
+        log.append("abort rc %d %s%s\nafter abort: rt1-g1 %s" % (rc2, out2, err2, git("rev-parse", "rt1-g1")[1].strip()))
+        _write("apply_rebase.txt", "\n".join(log))
+        dut._log.info("\n".join(log))
+        assert False, "rebase stopped and was aborted; conflicting files: " + " ".join(conf.split())
+    after = git("rev-parse", "rt1-g1")[1].strip()
+    n_after = git("rev-list", "--count", "origin/cmos5l..rt1-g1")[1].strip()
+    ff = git("merge-base", "--is-ancestor", "origin/cmos5l", "rt1-g1")[0]
+    diff_docs = git("diff", "--stat", "origin/cmos5l...rt1-g1", "--",
+                    "README.md", "docs/guide.md", "docs/signoff.md", "docs/verification.md")[1]
+    log.append("after: rt1-g1 %s, %s commits above origin/cmos5l, origin/cmos5l is an ancestor: %s\n"
+               "changes of rt1-g1 in the files cmos5l changed since the fork:\n%s" % (after, n_after, ff == 0, diff_docs))
+    log.append(git("log", "--format=%H %cI %s", "-n", "5", "rt1-g1")[1])
+    _write("apply_rebase.txt", "\n".join(log))
+    dut._log.info("\n".join(log))
+    assert ff == 0 and n_after == n_ours, (ff, n_after, n_ours)
+
+
+@cocotb.test(skip=IN_CI)
+async def test_rt1_apply_drop_local_cmos5l(dut):
+    """Removes the local branch ref cmos5l (origin/cmos5l is untouched), so that the bridge's branch tool can make
+    cmos5l again at the rebased head of rt1-g1 once this helper file is removed from the branch: the fast-forward of
+    cmos5l to the integration. Refuses when origin/cmos5l is not an ancestor of rt1-g1 (no rebase yet) or when the
+    local cmos5l is ahead of origin/cmos5l. Writes build/rt1/apply_drop.txt."""
+    rc, head, err = git("rev-parse", "--abbrev-ref", "HEAD")
+    assert head.strip() == "rt1-g1", head
+    assert git("merge-base", "--is-ancestor", "origin/cmos5l", "rt1-g1")[0] == 0, "rt1-g1 is not rebased on origin/cmos5l"
+    local = git("rev-parse", "cmos5l")[1].strip()
+    remote = git("rev-parse", "origin/cmos5l")[1].strip()
+    assert git("merge-base", "--is-ancestor", "cmos5l", "origin/cmos5l")[0] == 0, \
+        "local cmos5l %s is ahead of origin/cmos5l %s" % (local, remote)
+    rc, out, err = git("branch", "-D", "cmos5l")
+    text = "local cmos5l was %s, origin/cmos5l %s\nbranch -D rc %d %s%s\n%s" % (local, remote, rc, out, err, git("branch", "-vv")[1])
+    _write("apply_drop.txt", text)
+    dut._log.info(text)
+    assert rc == 0
+
+
 GDS_GAP_SCRIPT = '''
 import pya
 GDS = @GDS@

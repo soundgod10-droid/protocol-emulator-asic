@@ -149,7 +149,7 @@ class Bus:
                 continue
             prev, self.d = self.d, d
             self._apply()
-            if pend is None and d in ("SE0", "SE1") and prev in ("J", "K"):
+            if pend is None and d in ("SE0", "SE1") and prev in ("J", "K", "IDLE"):
                 pend = (now, d)
                 continue
             if pend is not None:

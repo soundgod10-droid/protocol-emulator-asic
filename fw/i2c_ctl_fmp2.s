@@ -41,7 +41,7 @@
 ;
 ; Registers, thread 0: r0, r1 scratch, r2 S level last seen, r3 clock count.
 ; Registers, thread 1: r0 byte word, r1 WAIT time and return address, r2 check word (bit 6: STOP), r3 bus levels
-;   and count mark (scratch in sig and bset).
+;   and count mark (sig uses r3 as scratch, so each byte calls sig before bset).
 
         .equ    SCL, UIO6       ; thread 0
         .equ    SDA, UIO7       ; thread 1
